@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { BaseStationSerial, findKnownPort, isWebSerialSupported, onKnownPortPlugged } from '@/lib/base-station-serial'
 import type { BaseCommand, BaseLink, SerialPortLike } from '@/lib/base-station-serial'
 import { SimulatedBase } from '@/lib/sync/simulated-base'
+import { WifiBaseLink } from '@/lib/wifi/wifi-link'
+import type { CostumeInfo } from '@/lib/wifi/protocol'
 import { useShowStore } from '@/store/useShowStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import type { LogType } from '@/store/useDashboardStore'
@@ -16,13 +18,25 @@ export interface CostumeZone {
   leds: number
   placement: Placement   // where the strip sits on the body (digital twin)
   paths?: StripPath[]    // drawn LED lines (front/back) when placement is 'custom'
+  pin?: number           // ESP32 GPIO data pin for this segment (written into the costume firmware)
 }
 
 interface CostumeState {
   zones: CostumeZone[]
   brightness: number          // % of full, applied in costume firmware
   baseConnected: boolean
-  baseKind: 'usb' | 'simulator' | null
+  baseKind: 'usb' | 'simulator' | 'wifi' | null
+  /** Wi-Fi link: costumes that have said hello (dancer, IP, state, signal). */
+  costumes: CostumeInfo[]
+  /** How ESP32 costumes get the show commands: the show's Wi-Fi router, or ESP-NOW from a base station on USB. */
+  link: 'wifi' | 'espnow'
+  /** The show router's Wi-Fi name, written into ESP32 firmware. */
+  wifiSsid: string
+  /** Its password: kept in memory only (never saved), typed before each firmware download session. */
+  wifiPassword: string
+  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string }>) => void
+  /** Show Mode over the show router: this computer becomes the base station (desktop app or npm run dev). */
+  connectWifi: () => Promise<void>
   /** Keep the base station's show clock on the music (T command every 2 s). */
   musicSync: boolean
   /** Base clock minus music at the last sync, ms (+ = base was ahead). */
@@ -148,7 +162,14 @@ function onBaseLine(line: string) {
 
 function onBaseClosed(unexpected: boolean) {
   pendingDrift = null
-  useCostumeStore.setState({ baseConnected: false, baseKind: null, baseDriftMs: null, baseDriftPpm: null, baseShowLengthMs: null })
+  const wasWifi = useCostumeStore.getState().baseKind === 'wifi'
+  useCostumeStore.setState({ baseConnected: false, baseKind: null, baseDriftMs: null, baseDriftPpm: null, baseShowLengthMs: null, costumes: [] })
+  if (wasWifi) {
+    log(unexpected ? 'ERROR' : 'INFO', unexpected
+      ? 'Wi-Fi link lost (LumaCue server stopped). Costumes keep playing their stored show; press CONNECT WI-FI again'
+      : 'Wi-Fi link stopped')
+    return
+  }
   log(
     unexpected ? 'ERROR' : 'INFO',
     unexpected
@@ -169,6 +190,21 @@ async function sendToBase(command: BaseCommand) {
 // The "Bench test" template: matches the bench firmware, 3 zones × 20 LEDs (1 m of 60 LED/m)
 const DEFAULT_ZONES: CostumeZone[] = COSTUME_TEMPLATES.find((t) => t.id === 'bench')!.zones.map((z) => ({ ...z }))
 const COSTUME_KEY = 'lumacue.costume.v1'
+const LINK_KEY = 'lumacue.link.v1'
+
+/** Link mode and Wi-Fi name saved in this browser (not the password). */
+function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string } {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LINK_KEY) : null
+    const v = raw ? JSON.parse(raw) : null
+    return {
+      link: v?.link === 'espnow' ? 'espnow' : 'wifi',
+      wifiSsid: typeof v?.wifiSsid === 'string' ? v.wifiSsid.slice(0, 32) : '',
+    }
+  } catch {
+    return { link: 'wifi', wifiSsid: '' }
+  }
+}
 
 /** Costume setup saved in this browser (same checks as a show file's); defaults if missing or damaged. */
 function loadCostume(): { zones: CostumeZone[]; brightness: number } {
@@ -183,6 +219,9 @@ function loadCostume(): { zones: CostumeZone[]; brightness: number } {
 
 export const useCostumeStore = create<CostumeState>((set, get) => ({
   ...loadCostume(),
+  ...loadLink(),
+  wifiPassword: '',
+  costumes: [],
   baseConnected: false,
   baseKind: null,
   musicSync: true,
@@ -253,6 +292,30 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     set({ baseConnected: true, baseKind: 'simulator', beaconsOn: true, armed: false, running: false, baseDriftMs: null, baseShowLengthMs: null })
     void sendToBase('STATUS')
     log('SYNC', 'Simulated base station connected (no hardware). Its clock runs 0.2 % fast on purpose')
+  },
+
+  setLink: (patch) => {
+    set(patch)
+    const { link, wifiSsid } = get()
+    try { window.localStorage.setItem(LINK_KEY, JSON.stringify({ link, wifiSsid })) } catch { /* storage blocked */ }
+  },
+
+  connectWifi: async () => {
+    if (base.isConnected()) return
+    const wifi = new WifiBaseLink(() => useShowStore.getState().project.lengthMs, (costumes) => set({ costumes }))
+    try {
+      await wifi.connect(onBaseLine, (unexpected) => {
+        set({ costumes: [] })
+        onBaseClosed(unexpected)
+      })
+    } catch (e) {
+      log('ERROR', `Wi-Fi link not started: ${(e as Error).message}`)
+      return
+    }
+    base = wifi
+    set({ baseConnected: true, baseKind: 'wifi', beaconsOn: true, armed: false, running: false, baseDriftMs: null, baseShowLengthMs: null })
+    void sendToBase('STATUS')
+    log('SYNC', 'Wi-Fi link started: this computer is the base station on the show router. Costumes appear below as they say hello')
   },
 
   setMusicSync: (on) => {

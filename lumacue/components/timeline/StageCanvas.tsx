@@ -6,7 +6,12 @@ import { frameMilliamps, renderDancer } from '@/lib/show/render'
 import type { ShowProject } from '@/lib/show/model'
 import { benchPixelCount, benchPositions, benchVisibleColor, benchZoneLeds, compileBenchCues, renderBench } from '@/lib/show/bench'
 import { useCostumeStore } from '@/store/useCostumeStore'
-import type { BenchCue, BenchOutput } from '@/lib/show/bench'
+import type { BenchCue, BenchOutput, Board } from '@/lib/show/bench'
+
+/** Which firmware the Costume view shows: the Nano bench (5 mm LEDs or a strip) or the ESP32 suit (every segment, exact LED counts). */
+export type CostumeView = BenchOutput | 'esp32'
+const viewOutput = (v: CostumeView): BenchOutput => (v === 'esp32' ? 'strip' : v)
+const viewBoard = (v: CostumeView): Board => (v === 'esp32' ? 'esp32' : 'nano')
 
 const CURRENT_LIMIT_MA = 1000
 
@@ -20,7 +25,7 @@ interface Props {
   xray: boolean
   dark?: boolean                         // show every LED off (blackout / not started)
   /** Show what the bench costume firmware will light instead of the editor preview. */
-  bench?: BenchOutput | null
+  bench?: CostumeView | null
   onPickDancer?: (dancer: number) => void
 }
 
@@ -35,14 +40,14 @@ function grid(n: number, view: 'all' | 'single') {
  * zones are the firmware's zones A–C (a strip with the same zone sizes, or
  * one 5 mm LED per zone).
  */
-function renderBenchFrame(cues: BenchCue[], output: BenchOutput, layout: CostumeLayout, zoneLeds: number[], pos: Uint8Array, t: number, px: Uint8Array, f: Float32Array) {
-  renderBench(cues, t, output, px, zoneLeds, pos)
+function renderBenchFrame(cues: BenchCue[], output: BenchOutput, layout: CostumeLayout, zoneLeds: number[], pos: Uint8Array, t: number, px: Uint8Array, f: Float32Array, board: Board = 'nano') {
+  renderBench(cues, t, output, px, zoneLeds, pos, board)
   f.fill(0)
-  const sizes = benchZoneLeds(zoneLeds)
-  layout.zones.slice(0, 3).forEach((z, zi) => {
+  const sizes = benchZoneLeds(zoneLeds, board)
+  layout.zones.slice(0, sizes.length).forEach((z, zi) => {
     const first = sizes.slice(0, zi).reduce((a, b) => a + b, 0)
     for (let i = 0; i < z.count; i++) {
-      // Sizes match unless the strip had to be scaled down to fit 250 LEDs.
+      // Sizes match unless the strip had to be scaled down to fit (250 LEDs on the Nano, 1,500 on the ESP32).
       const p = output === 'strip' ? first + Math.min(sizes[zi] - 1, Math.floor((i * sizes[zi]) / z.count)) : zi
       if (output === 'strip' && sizes[zi] === 0) continue
       const [r, g, b] = benchVisibleColor(px[p * 3], px[p * 3 + 1], px[p * 3 + 2], output)
@@ -60,13 +65,13 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
   const zoneLeds = useMemo(() => layout.zones.map((z) => z.count), [layout])
   // Compile once per show edit, not per frame.
   const benchCues = useMemo(
-    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, zoneIds, d, bench).cues) : null),
+    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, zoneIds, d, viewOutput(bench), viewBoard(bench)).cues) : null),
     [bench, project, zoneIds],
   )
-  const benchPx = useMemo(() => new Uint8Array(benchPixelCount(bench ?? 'strip', zoneLeds) * 3), [bench, zoneLeds])
+  const benchPx = useMemo(() => new Uint8Array(benchPixelCount(viewOutput(bench ?? 'strip'), zoneLeds, viewBoard(bench ?? 'strip')) * 3), [bench, zoneLeds])
   // LED positions on the body, as written into the firmware (PIX_POS) for the canvas effects.
   const costumeZones = useCostumeStore((s) => s.zones)
-  const benchPos = useMemo(() => benchPositions(bench ?? 'strip', costumeZones), [bench, costumeZones])
+  const benchPos = useMemo(() => benchPositions(viewOutput(bench ?? 'strip'), costumeZones, viewBoard(bench ?? 'strip')), [bench, costumeZones])
 
   useEffect(() => {
     const el = canvas.current?.parentElement
@@ -104,7 +109,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
 
     dancers.forEach((d, k) => {
       if (dark) f.fill(0)
-      else if (bench && benchCues) renderBenchFrame(benchCues[d], bench, layout, zoneLeds, benchPos, timeMs, benchPx, f)
+      else if (bench && benchCues) renderBenchFrame(benchCues[d], viewOutput(bench), layout, zoneLeds, benchPos, timeMs, benchPx, f, viewBoard(bench))
       else renderDancer(project, layout, d, timeMs, f)
       const mA = frameMilliamps(f, brightness)
       peak = Math.max(peak, mA)
@@ -172,7 +177,9 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     ctx.fillText(`${layout.total} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, 16)
     if (bench) {
       ctx.fillStyle = '#fde68a'
-      ctx.fillText(`COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zoneLeds).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
+      ctx.fillText(bench === 'esp32'
+        ? `COSTUME VIEW · what the ESP32 firmware lights: ${benchZoneLeds(zoneLeds, 'esp32').length} segments, ${benchZoneLeds(zoneLeds, 'esp32').reduce((a, b) => a + b, 0)} LEDs (${benchZoneLeds(zoneLeds, 'esp32').join('/')})`
+        : `COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zoneLeds).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
     }
   }, [project, layout, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos])
 

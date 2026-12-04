@@ -1,4 +1,36 @@
-# LumaCue on ESP32 (ESP-NOW) — the planned costume controller
+# LumaCue on ESP32 (Wi-Fi router or ESP-NOW) — the planned costume controller
+
+## Wi-Fi router link, no base station (5 Dec 2026) — now the default
+
+The costumes join **one Wi-Fi router** and the **LumaCue desktop app is the base station**: no base station board.
+Show Mode → **CONNECT WI-FI**. The app sends the same ARM / START / time BEACON / BLACKOUT packets as `base.ino`
+(same 10-byte packet, same commands, same printed lines), over UDP on the router. Each costume still plays the show
+from its own memory, so a late or lost packet never freezes the lights; beacons only correct the clock.
+
+```
+ LumaCue app (laptop) ──Wi-Fi/Ethernet──► show router ──2.4 GHz──► costume 1 … costume 5 (ESP32)
+   UDP 4211 ◄── hello every 1 s (dancer, state, signal)         UDP 4210 ◄── ARM · START · BEACON · BLACKOUT
+```
+
+| | |
+|---|---|
+| Ports | costumes listen on **UDP 4210**, the app on **UDP 4211** (`lumacue_protocol.h`, `lumacue/lib/wifi/protocol.ts`) |
+| Finding costumes | each costume sends a 12-byte **hello** every second (broadcast until it knows the app's address, then direct). Show Mode lists every dancer: IP, state, signal (⚠ below −75 dBm); the checklist names dancers not online |
+| Low delay | START and beacons go **direct to each costume** (unicast: the router sends them at once and retries); broadcasts can wait for the router's DTIM beacon, so they are only an extra copy of ARM and BLACKOUT. `WiFi.setSleep(false)` on the costume; it keeps the **fastest** of the last 8 beacons (`smoothArrival`), so a beacon the router held back cannot pull the clock late |
+| Firmware | the download writes the router name, password and dancer number into `costume.ino` (`// LINK` block); no base files in the zip. Choose **LINK: Wi-Fi router** in the firmware dialog. ESP-NOW + `base.ino` still available (**LINK: ESP-NOW**) |
+| Security | the app's `/api/wifi` only takes commands from Show Studio open on the same computer (server on 127.0.0.1, same-origin check). The Wi-Fi password is not saved by LumaCue and not in the firmware record. The Docker image has the link off (`LUMACUE_WIFI=off`) |
+
+**Router setup (show night):**
+1. A **dedicated router** just for the show (no internet needed). Use **2.4 GHz** (the ESP32 has no 5 GHz), a **fixed channel 1, 6 or 11** (pick the emptiest at the venue), **WPA2**, a 20 MHz channel width.
+2. Put the router **high and in view of the stage**, not behind the stage or a rack. Big stage: keep it within ~30 m; costumes show their signal in Show Mode, aim for better than −70 dBm.
+3. Optional: give each costume a **fixed address** (DHCP reservation by MAC). Not required: the app learns each costume's address from its hello.
+4. Connect the laptop to the same router (an Ethernet cable is best). Run the **desktop app** or `npm run dev` (not the Docker image). The first time, macOS asks to allow incoming connections for LumaCue/node: **Allow**, or no hellos arrive.
+5. Download each dancer's firmware with the router's name and password, flash it, power the costumes, then **CONNECT WI-FI**: all 5 dancers should show *online* before ARM.
+
+The ESP32 has no SSH: the app talks to each costume directly over UDP. Firmware is still flashed over USB (updating over Wi-Fi, OTA, is a possible next step).
+
+
+**Update (5 Dec 2026): both sketches now compile** on macOS with arduino-esp32 core 3.3.12 + FastLED 3.10.8 (base 888 KB / 67 % flash, costume 941 KB / 71 % flash, no errors), and LumaCue's end-to-end ESP32 compile test passes. **Still never flashed or run on an ESP32.** Mac setup: see "Compiling the ESP32 firmware on macOS / Linux" in the root README.
 
 **Status (1 Nov 2026): written, NOT yet compiled, never run on an ESP32.** The ESP32 toolchain (arduino-esp32 core 3.3.12) is installed in `tools/arduino-esp32/`, but on the development laptop **Windows Smart App Control blocks the compiler's programs** (Code Integrity events 3033/3077 for the unsigned `xtensa-esp-elf` tools), so it can't run there. Compile on a machine without that block (or in the cloud) before flashing; the same block will likely stop uploads from that laptop too. The code is checked against the bench sketches by LumaCue's tests, and the shared render and canvas code compiles for the Nano, but the ESP32-only parts (ESP-NOW, FreeRTOS tasks) still need their first compile.
 
@@ -27,6 +59,54 @@ Built on the open-source patterns of WLED, xLights and NTUEE LightDance, adapted
 | **Local playback** | The show (cue table) is stored in flash; the radio only starts it and sends time beacons. Clock error above **20 ms** (`SNAP_MS`) jumps; below it eases in |
 | **Canvas effects** | RISE (up the body), SWEEP (left → right), RIPPLE (out from the chest) move by each LED's **position on the body** (`PIX_POS`, 0–255), not its place on the strip. LumaCue's download fills `PIX_POS` from Costume Setup (zone sizes + body positions), so the same show works on any LED layout. Same maths as `lumacue/lib/show/canvas.ts` and the bench costume |
 | Level shifting | 3.3 V data → 5 V strip through a 74AHCT125 (see Wiring) |
+
+## Segments and GPIO pins (5 Dec 2026)
+
+A costume is split into **segments** (zones), each with its own strip and **its own GPIO data pin**, e.g. the
+**LED suit (segments)** template in Costume Setup:
+
+| Segment | Body position | LEDs (planning) | GPIO |
+|---|---|---|---|
+| A Hat | Hat | 20 | 23 |
+| B Body left | Body, left half | 30 | 27 |
+| C Body right | Body, right half | 30 | 14 |
+| D Arm left | Arm, left | 35 | 32 |
+| E Arm right | Arm, right | 35 | 33 |
+| F Glove left | Glove, left | 12 | 18 |
+| G Glove right | Glove, right | 12 | 19 |
+| H Leg left | Leg, left | 50 | 25 |
+| I Leg right | Leg, right | 50 | 26 |
+| J Shoe left | Shoe, left | 15 | 21 |
+| K Shoe right | Shoe, right | 15 | 22 |
+
+Left/right are the dancer's own (the dancer's left shows on the audience's right in the twin).
+**Nothing is hard-coded by hand any more:** in Costume Setup, type each segment's **LED count** (count the LEDs on the
+built strip) and pick its **ESP32 pin**. The firmware download writes them into `costume.ino` between
+`// SEGMENTS begin` and `// SEGMENTS end`:
+
+```cpp
+constexpr uint8_t  NUM_ZONES = 11;
+constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { 20, 30, 30, 35, 35, 12, 12, 50, 50, 15, 15 };
+constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 23, 27, 14, 32, 33, 18, 19, 25, 26, 21, 22 };
+...
+#define ADD_LED_STRIPS() \
+  FastLED.addLeds<WS2812B, 23, GRB>(leds(), 0, 20); \
+  FastLED.addLeds<WS2812B, 27, GRB>(leds(), 20, 30); ...
+```
+
+- Up to **16 segments** and **1,500 LEDs** per costume. Cue zone masks are 16-bit (`ZA` … `ZP`, `ZALL`).
+- Segments that **share a pin** are one strip, chained in list order, so they must be next to each other in Costume
+  Setup (LumaCue refuses a download otherwise).
+- Pins offered are the safe outputs of an ESP32-WROOM-32: 4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33
+  (and 2, 12, 15 with a warning: boot strapping pins). Not offered: 0 (BOOT), 1/3 (USB serial), 6–11 (flash), 34–39 (input only).
+  16/17 are used for PSRAM on WROVER boards.
+- The classic ESP32 has **8 RMT LED channels**. With more than 8 strips, FastLED 3.10 reuses channels in turns
+  (its RMT5 worker pool), so it works, but each frame takes longer to send. **Check the frame rate on the bench** with
+  all 11 strips connected.
+- At boot the costume prints its wiring on Serial (115200), e.g. `A Hat: 20 LEDs on GPIO 23 (pixels 0-19)`, so you
+  can check each strip against the plan.
+- Compiled 5 Dec 2026 with an 11-segment suit and a 3-minute auto-cued show: 982,731 bytes (74 % of flash).
+  **Not yet run on hardware.**
 
 ## Get the firmware
 
@@ -65,7 +145,7 @@ The browser flasher talks to the board through Chrome's Web Serial, so nothing n
 
 | From | To |
 |---|---|
-| ESP32 GPIO 5 → ~330 Ω resistor | Strip DIN |
+| Each segment's ESP32 GPIO (see *Segments and GPIO pins*; GPIO 5 if not set) → ~330 Ω resistor | That segment's strip DIN |
 | 2S LiPo T-plug → 2S protection board (B+, B−; middle wire from the 3-pin balance lead to BM) | Battery in. Charge the pack **off the costume** on the balance charger |
 | Protection board P+ → rocker switch → buck IN+ ; P− → buck IN− | Costume power switch (emergency cut-off) |
 | Buck (5 V BEC) **5 V** out | Strip 5 V **and** ESP32 5V/VIN pin (check 5.0–5.2 V with a meter first) |

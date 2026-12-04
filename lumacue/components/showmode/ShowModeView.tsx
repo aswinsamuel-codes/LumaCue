@@ -26,6 +26,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
   const project = useShowStore((s) => s.project)
   const {
     zones, brightness, baseConnected, baseKind, armed, running, beaconsOn, musicSync, baseDriftMs, baseDriftPpm, baseShowLengthMs, speakerDelayMs,
+    costumes, connectWifi,
     connectBase, connectSimulator, disconnectBase, arm, start, blackout, toggleBeacons, showEnded, setMusicSync, syncToMusic, setSpeakerDelay, measureDrift,
   } = useCostumeStore()
   const pb = useShowPlayback()
@@ -57,6 +58,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
 
   const checklist = showChecklist({
     baseKind, baseShowLengthMs, showLengthMs: project.lengthMs,
+    costumesOnline: costumes.filter((c) => c.online).map((c) => c.dancer),
     firmware: firmware.map((f) => f.state),
     showAudioName: project.audioName, loadedAudioName: pb.audio?.name ?? (pb.youtube ? `YouTube: ${pb.youtube.name}` : null),
     musicSync, speakerDelayMs,
@@ -192,11 +194,20 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
               <div className="min-w-0">
                 <p className="text-white text-sm font-semibold">Base station</p>
                 <p className="text-white/30 text-[11px] font-mono truncate">
-                  {baseKind === 'simulator' ? 'Simulator · no hardware' : baseConnected ? 'USB connected' : isWebSerialSupported() ? 'Not connected · preview only' : 'Needs Chrome or Edge · preview only'}
+                  {baseKind === 'simulator' ? 'Simulator · no hardware' : baseKind === 'wifi' ? `Wi-Fi router · ${costumes.filter((c) => c.online).length}/${project.dancers} costumes online` : baseConnected ? 'USB connected' : 'Not connected · preview only'}
                 </p>
               </div>
             </div>
             <div className="flex gap-1 shrink-0">
+              {!baseConnected && (
+                <button
+                  onClick={() => void connectWifi()}
+                  title="Run the costumes over the show's Wi-Fi router: this computer becomes the base station (connect it to the router first). Needs the LumaCue desktop app or npm run dev"
+                  className="text-[10px] px-2 py-1.5 rounded bg-green-500/15 border border-green-500/30 text-green-300 hover:bg-green-500/25 transition-all font-mono"
+                >
+                  CONNECT WI-FI
+                </button>
+              )}
               {!baseConnected && (
                 <button
                   onClick={() => void connectSimulator()}
@@ -209,13 +220,38 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
               <button
                 onClick={() => (baseConnected ? disconnectBase() : connectBase())}
                 disabled={!baseConnected && !isWebSerialSupported()}
+                title={baseConnected ? undefined : isWebSerialSupported() ? 'ESP-NOW / NRF24 base station on USB' : 'USB needs Chrome or Edge'}
                 className="text-[10px] px-3 py-1.5 rounded bg-blue-500/20 border border-blue-500/30 text-blue-400 hover:bg-blue-500/30 transition-all font-mono disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 {baseConnected ? 'DISCONNECT' : 'CONNECT USB'}
               </button>
             </div>
           </div>
-          {baseConnected && baseShowLengthMs !== null && Math.abs(baseShowLengthMs - project.lengthMs) > 100 && (
+          {baseKind === 'wifi' && (
+            <div className="mt-3">
+              <p className="text-white/30 text-[10px] font-mono mb-1">COSTUMES ON THE ROUTER</p>
+              <table className="w-full text-[11px] font-mono">
+                <tbody>
+                  {Array.from({ length: project.dancers }, (_, d) => {
+                    const c = costumes.find((x) => x.dancer === d + 1)
+                    const on = !!c?.online
+                    return (
+                      <tr key={d} className={on ? 'text-white/80' : 'text-white/30'}>
+                        <td className="py-0.5"><span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${on ? 'bg-green-400' : 'bg-red-400/60'}`} />Dancer {d + 1}</td>
+                        <td>{c ? c.ip : 'not seen'}</td>
+                        <td>{c ? (on ? c.state : `${Math.round(c.ageMs / 1000)} s ago`) : ''}</td>
+                        <td className={`text-right ${c && c.rssi < -75 ? 'text-yellow-300' : ''}`} title="Wi-Fi signal at the costume (dBm). Below about -75 the link gets unreliable">{c ? `${c.rssi} dBm` : ''}</td>
+                      </tr>
+                    )
+                  })}
+                  {costumes.filter((c) => c.dancer > project.dancers).map((c) => (
+                    <tr key={`x${c.dancer}`} className="text-yellow-300/70"><td colSpan={4}>Dancer {c.dancer} at {c.ip}: not in this show ({project.dancers} dancers)</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {baseConnected && baseKind !== 'wifi' && baseShowLengthMs !== null && Math.abs(baseShowLengthMs - project.lengthMs) > 100 && (
             <p className="mt-3 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-2 py-1.5 text-yellow-200 text-[11px] font-mono">
               ⚠ The base station&apos;s firmware is for a {formatShowTime(baseShowLengthMs)} show, this one is {formatShowTime(project.lengthMs)}.
               It will {baseShowLengthMs < project.lengthMs ? 'stop the show early' : 'keep beaconing after the end'}. Download the firmware again and upload base_station.ino.

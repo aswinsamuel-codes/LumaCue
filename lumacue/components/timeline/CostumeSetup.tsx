@@ -6,6 +6,8 @@ import type { Placement } from '@/lib/show/body'
 import PathEditor from '@/components/timeline/PathEditor'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { CURRENT_LIMIT_MA, MA_FULL_WHITE, MA_ONE_COLOUR } from '@/lib/show/checklist'
+import { checkPins, DEFAULT_PIN, ESP32_LED_PINS, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
+import { BOARD_LIMITS } from '@/lib/show/bench'
 
 const POWER_BANK_MAH = 5000
 const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
@@ -21,6 +23,11 @@ export default function CostumeSetup() {
   const typicalMa = Math.round(totalLeds * MA_ONE_COLOUR * (brightness / 100))
   const runtimeH = typicalMa > 0 ? (POWER_BANK_MAH * USABLE_FRACTION) / typicalMa : 0
   const overLimit = worstMa > CURRENT_LIMIT_MA
+  // ESP32 wiring: which segments share a data pin, and anything that can't be wired.
+  const pins = segmentPins(zones.map((z) => z.pin), zones.length)
+  const runs = stripRuns(zones.map((z) => z.leds), pins)
+  const pinIssues = checkPins(zones)
+  const [showWiring, setShowWiring] = useState(false)
 
   const handleAdd = () => {
     if (!newName.trim()) return
@@ -45,10 +52,21 @@ export default function CostumeSetup() {
         ))}
       </div>
       {zones.length > 3 && (
-        <p className="text-yellow-300/70 text-[10px] font-mono mb-2">The bench firmware drives the first 3 zones only; the others show in the preview but stay dark on the Nano.</p>
+        <p className="text-yellow-300/70 text-[10px] font-mono mb-2">
+          The Nano bench firmware drives the first 3 segments only. The ESP32 firmware drives up to {BOARD_LIMITS.esp32.maxZones}, each on its GPIO pin below.
+        </p>
       )}
 
-      {/* Zones of one costume */}
+      {/* Zones (segments) of one costume: name, body position, LED count, ESP32 data pin */}
+      <div className="flex items-center gap-2 mb-1 text-white/30 text-[10px] font-mono">
+        <span className="flex-1">SEGMENT</span>
+        <span className="w-28">ON THE BODY</span>
+        <span className="w-7" />
+        <span className="w-16">LEDS</span>
+        <span className="w-20">ESP32 PIN</span>
+        <span className="w-20">STRIP INDEX</span>
+        <span className="w-6" />
+      </div>
       <div className="flex flex-col gap-1.5 mb-3">
         {zones.map((zone, i) => {
           const first = zones.slice(0, i).reduce((n, z) => n + z.leds, 0)
@@ -91,7 +109,20 @@ export default function CostumeSetup() {
                 onChange={(e) => updateZone(zone.id, { leds: Math.max(1, Math.min(300, Number(e.target.value) || 1)) })}
                 className="w-16 bg-black/40 border border-white/10 rounded-md px-2 py-1.5 text-white text-xs font-mono focus:outline-none focus:border-purple-500/50"
                 aria-label={`${zone.name} LED count`}
+                title="How many LEDs are on this segment's strip: count them on the costume. Written into the firmware automatically"
               />
+              <select
+                value={zone.pin ?? ''}
+                onChange={(e) => updateZone(zone.id, { pin: e.target.value === '' ? undefined : Number(e.target.value) })}
+                className={`w-20 bg-black/40 border rounded-md px-1 py-1.5 text-white text-xs font-mono focus:outline-none focus:border-purple-500/50 ${pinIssues.some((x) => x.level === 'error' && x.message.includes(`GPIO ${pins[i]} `)) ? 'border-red-500/60' : 'border-white/10'}`}
+                aria-label={`${zone.name} ESP32 data pin`}
+                title="ESP32 GPIO pin this segment's data wire goes to (through ~330 Ω). Segments on the same pin are chained in list order"
+              >
+                <option value="">GPIO {DEFAULT_PIN}*</option>
+                {ESP32_LED_PINS.map((p) => (
+                  <option key={p.pin} value={p.pin}>GPIO {p.pin}{p.caution ? ' ⚠' : ''}</option>
+                ))}
+              </select>
               <span className="w-20 text-white/30 text-[11px] font-mono tabular-nums">
                 LED {first}–{first + zone.leds - 1}
               </span>
@@ -106,6 +137,34 @@ export default function CostumeSetup() {
           )
         })}
       </div>
+
+      {/* ESP32 wiring plan from the pins above */}
+      {pinIssues.length > 0 && (
+        <ul className="mb-2 flex flex-col gap-0.5">
+          {pinIssues.map((x, k) => (
+            <li key={k} className={`text-[10px] font-mono ${x.level === 'error' ? 'text-red-400/90' : 'text-yellow-300/70'}`}>{x.level === 'error' ? '✕' : '⚠'} {x.message}</li>
+          ))}
+        </ul>
+      )}
+      <button onClick={() => setShowWiring(!showWiring)} className="text-[10px] font-mono text-white/40 hover:text-white mb-2">
+        {showWiring ? '▾' : '▸'} ESP32 wiring: {runs.length} strip{runs.length === 1 ? '' : 's'} on {new Set(pins).size} pin{new Set(pins).size === 1 ? '' : 's'}, {totalLeds} LEDs
+      </button>
+      {showWiring && (
+        <table className="w-full mb-3 text-[11px] font-mono text-white/70">
+          <thead>
+            <tr className="text-white/30 text-[10px]"><th className="text-left font-normal">PIN</th><th className="text-left font-normal">SEGMENTS (chained in this order)</th><th className="text-right font-normal">LEDS</th></tr>
+          </thead>
+          <tbody>
+            {runs.map((r, k) => (
+              <tr key={k} className="border-t border-white/5">
+                <td className="py-0.5">GPIO {r.pin}</td>
+                <td>{r.zones.map((z) => zones[z].name).join(' → ')}</td>
+                <td className="text-right tabular-nums">{r.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <div className="flex gap-2 mb-4">
         <input

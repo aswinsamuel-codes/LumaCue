@@ -1,4 +1,4 @@
-// LumaCue costume — ESP32 + WS2812B strip, ESP-NOW radio.
+// LumaCue costume — ESP32 + WS2812B strips, Wi-Fi router (UDP) or ESP-NOW radio.
 // Powered by Aswin Samuel.
 //
 // UNTESTED ON HARDWARE: written before the ESP32 boards arrived
@@ -7,9 +7,15 @@
 // simulator apply as they are. Only the radio (ESP-NOW instead of NRF24) and
 // the board differ.
 //
-// The base station only starts the show and sends time beacons; if the radio
-// drops, the show keeps playing on the local clock. A costume that powers up
-// mid-show joins from the next beacon.
+// Two ways to receive the show commands (LINK_MODE below, set by LumaCue's download):
+//   LINK_WIFI   the costume joins the show's Wi-Fi router and LumaCue (desktop app)
+//               sends ARM / START / time beacons / BLACKOUT straight to it by UDP.
+//               No base station. The costume says hello every second so Show Mode
+//               lists it as online.
+//   LINK_ESPNOW an ESP32 base station on the laptop's USB broadcasts them (no router).
+// Either way the link only starts the show and sends time beacons; if it drops,
+// the show keeps playing on the local clock. A costume that powers up mid-show
+// joins from the next beacon.
 //
 // Serial Monitor at 115200 shows START / late join, the clock error at every
 // beacon (drift measurement), dropped packets and link loss.
@@ -22,6 +28,19 @@
 #include <FastLED.h>
 #include "lumacue_protocol.h"
 
+// ---- Link (written by LumaCue's firmware download) ----
+#define LINK_ESPNOW 1
+#define LINK_WIFI   2
+// LINK begin
+#define LINK_MODE LINK_WIFI
+const char* const WIFI_SSID     = "LumaCue";  // the show's Wi-Fi router
+const char* const WIFI_PASSWORD = "";
+const uint8_t     DANCER_ID     = 1;          // shown in Show Mode
+// LINK end
+#if LINK_MODE == LINK_WIFI
+  #include <AsyncUDP.h>
+#endif
+
 #define MODE_5MM   1
 #define MODE_STRIP 2
 #define OUTPUT_MODE MODE_STRIP  // the ESP32 costume drives a WS2812B strip
@@ -32,16 +51,27 @@
 // ---- Settings (SHOW_ID and SHOW_LENGTH_MS must match the base station) ----
 const uint8_t  SHOW_ID           = 1;
 const uint32_t SHOW_LENGTH_MS    = 30000;
-const uint8_t  RADIO_LATENCY_MS  = 1;     // air time + processing, estimate
+const uint8_t  RADIO_LATENCY_MS  = LINK_MODE == LINK_WIFI ? 3 : 1;  // air time + processing, estimate (router hop on Wi-Fi)
 const uint16_t SNAP_MS           = 20;    // clock error above this: jump; below: ease in
 const uint16_t LINK_LOST_MS      = 2000;  // no packets for this long while running = link lost
 
-// ---- Strip ----
-const uint8_t  PIN_STRIP_DATA = 5;    // via ~330 ohm to DIN (3.3 V logic: see README about level shifting)
-// LEDs in zones A, B, C, in strip order. LumaCue's firmware download fills
-// these in from Costume Setup (first 3 zones). Total at most 250.
-constexpr uint8_t ZONE_A_LEDS = 20, ZONE_B_LEDS = 20, ZONE_C_LEDS = 20;
-constexpr uint8_t NUM_PIXELS  = ZONE_A_LEDS + ZONE_B_LEDS + ZONE_C_LEDS;  // 1 m of 60 LED/m
+// ---- Strip segments ----
+// One zone per costume segment (left leg, right glove, hat ...), in the order of
+// LumaCue's Costume Setup. LumaCue's firmware download writes this block from
+// Costume Setup: the LED count and GPIO data pin of every segment, so nothing
+// is hard-coded by hand. Segments on the same pin are one strip, chained in
+// this order. Each data pin goes via ~330 ohm to its strip's DIN (3.3 V logic:
+// see README about level shifting). Up to 16 segments.
+// SEGMENTS begin
+constexpr uint8_t  NUM_ZONES = 3;
+constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { 20, 20, 20 };
+constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 5, 5, 5 };
+const char* const  ZONE_NAMES[NUM_ZONES] = { "Zone A", "Zone B", "Zone C" };
+constexpr uint16_t NUM_PIXELS = 60;  // 1 m of 60 LED/m
+// One FastLED strip per data pin: pin, first pixel, LED count.
+#define ADD_LED_STRIPS() \
+  FastLED.addLeds<WS2812B, 5, GRB>(leds(), 0, 60);
+// SEGMENTS end
 const uint8_t  BRIGHTNESS     = 64;   // 0-255 (64 = 25 %); LumaCue sets it from the brightness cap
 const uint16_t MAX_MILLIAMPS  = 1000; // FastLED scales brightness down to stay under this (power bank limit)
 // LED positions on the body (x, y 0-255) for the canvas effects, in strip
@@ -61,12 +91,15 @@ const uint8_t PIX_POS[NUM_PIXELS][2] PROGMEM = {
 
 // ---- Show data (same format as the bench costume) ----
 enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE };
-const uint8_t ZA = 1, ZB = 2, ZC = 4, ZALL = 7;
+const uint16_t ZA = 1 << 0,  ZB = 1 << 1,  ZC = 1 << 2,  ZD = 1 << 3,  ZE = 1 << 4,  ZF = 1 << 5,  ZG = 1 << 6,  ZH = 1 << 7,
+               ZI = 1 << 8,  ZJ = 1 << 9,  ZK = 1 << 10, ZL = 1 << 11, ZM = 1 << 12, ZN = 1 << 13, ZO = 1 << 14, ZP = 1 << 15;
+const uint16_t ZALL = (uint16_t)((1UL << NUM_ZONES) - 1);
+static_assert(NUM_ZONES >= 1 && NUM_ZONES <= 16, "1 to 16 segments");
 
 struct Cue {
   uint32_t startMs;
   uint16_t durationMs;
-  uint8_t  zoneMask;
+  uint16_t zoneMask;  // bit n = zone n (ZA, ZB ...)
   uint8_t  effect;
   uint8_t  r, g, b;
   uint16_t param;  // FLASH: period ms (50 % duty, from the cue's start). CHASE, RISE, SWEEP, RIPPLE: ms per lap.
@@ -101,23 +134,28 @@ uint32_t packetsDropped   = 0;
 
 struct Px { uint8_t r, g, b; };  // same layout as FastLED's CRGB
 Px pixels[NUM_PIXELS];
+CRGB* leds() { return reinterpret_cast<CRGB*>(pixels); }
+uint8_t ZONE_OF[NUM_PIXELS];  // zone of every pixel, filled by buildZoneTable()
 uint16_t lastFrameHash = 0xFFFF;
 
 // ---- Rendering (same rules as test_costume.ino; LumaCue's lib/show/bench.ts ports them) ----
-uint8_t zoneOf(uint8_t i) {
-  if (i < ZONE_A_LEDS) return 0;
-  if (i < ZONE_A_LEDS + ZONE_B_LEDS) return 1;
-  return 2;
+void buildZoneTable() {
+  uint16_t i = 0;
+  for (uint8_t z = 0; z < NUM_ZONES; z++)
+    for (uint16_t k = 0; k < ZONE_LEDS[z] && i < NUM_PIXELS; k++) ZONE_OF[i++] = z;
+  while (i < NUM_PIXELS) ZONE_OF[i++] = NUM_ZONES - 1;
 }
 
-bool inMask(uint8_t i, uint8_t mask) { return mask & (1 << zoneOf(i)); }
+uint8_t zoneOf(uint16_t i) { return ZONE_OF[i]; }
+
+bool inMask(uint16_t i, uint16_t mask) { return mask & (1 << zoneOf(i)); }
 
 // Canvas effects (RISE / SWEEP / RIPPLE): where the band is, by each LED's
 // position on the body (PIX_POS, 0-255: x left -> right, y top -> bottom).
 // Same maths as LumaCue's lib/show/canvas.ts.
 const int16_t BAND_W = 48;
 
-uint8_t canvasCoord(uint8_t fx, uint8_t i) {
+uint8_t canvasCoord(uint8_t fx, uint16_t i) {
   uint8_t x = pgm_read_byte(&PIX_POS[i][0]);
   uint8_t y = pgm_read_byte(&PIX_POS[i][1]);
   if (fx == FX_RISE) return 255 - y;
@@ -134,7 +172,7 @@ void applyCue(const Cue& c, uint32_t t) {
     // FLASH phase counts from the cue's start, like the LumaCue preview.
     bool lit = c.effect == FX_SOLID ||
                (c.effect == FX_FLASH && c.param && ((t - c.startMs) % c.param) < c.param / 2);
-    for (uint8_t i = 0; i < NUM_PIXELS; i++)
+    for (uint16_t i = 0; i < NUM_PIXELS; i++)
       if (inMask(i, c.zoneMask)) pixels[i] = lit ? col : off;
     return;
   }
@@ -143,7 +181,7 @@ void applyCue(const Cue& c, uint32_t t) {
     // A soft band crosses the costume once per lap (param ms) and blends over the pixel.
     if (!c.param) return;
     int16_t centre = -BAND_W + (int16_t)((uint32_t)((t - c.startMs) % c.param) * (255 + 2 * BAND_W) / c.param);
-    for (uint8_t i = 0; i < NUM_PIXELS; i++) {
+    for (uint16_t i = 0; i < NUM_PIXELS; i++) {
       if (!inMask(i, c.zoneMask)) continue;
       int16_t d = (int16_t)canvasCoord(c.effect, i) - centre;
       if (d < 0) d = -d;
@@ -157,13 +195,13 @@ void applyCue(const Cue& c, uint32_t t) {
   }
 
   // FX_CHASE: a short lit segment runs over the cue's pixels once per lap.
-  uint8_t count = 0;
-  for (uint8_t i = 0; i < NUM_PIXELS; i++) if (inMask(i, c.zoneMask)) count++;
+  uint16_t count = 0;
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) if (inMask(i, c.zoneMask)) count++;
   if (!count || !c.param) return;
-  uint8_t head = (uint32_t)((t - c.startMs) % c.param) * count / c.param;
-  uint8_t tail = count >= 10 ? count / 10 : 1;
-  uint8_t k = 0;
-  for (uint8_t i = 0; i < NUM_PIXELS; i++) {
+  uint16_t head = (uint32_t)((t - c.startMs) % c.param) * count / c.param;
+  uint16_t tail = count >= 10 ? count / 10 : 1;
+  uint16_t k = 0;
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) {
     if (!inMask(i, c.zoneMask)) continue;
     pixels[i] = ((head + count - k) % count) < tail ? col : off;
     k++;
@@ -181,7 +219,7 @@ void render() {
       if (t >= c.startMs && t < c.startMs + c.durationMs) applyCue(c, t);
     }
   } else if (state == ST_ARMED && millis() < armBlinkUntil && (millis() / 100) % 2) {
-    for (uint8_t i = 0; i < NUM_PIXELS; i++)
+    for (uint16_t i = 0; i < NUM_PIXELS; i++)
       if (zoneOf(i) == 0) pixels[i] = { 255, 160, 0 };  // zone A blinks yellow = armed
   }
 }
@@ -218,10 +256,93 @@ bool dequeue(Packet& p) {
   return got;
 }
 
+#if LINK_MODE == LINK_ESPNOW
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 void onRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) { (void)info; enqueue(data, len); }
 #else
 void onRecv(const uint8_t* mac, const uint8_t* data, int len) { (void)mac; enqueue(data, len); }
+#endif
+#endif
+
+#if LINK_MODE == LINK_WIFI
+// ---- Wi-Fi router link: UDP from LumaCue, hello back every second ----
+AsyncUDP  udp;
+IPAddress appIp;            // LumaCue's address, learned from its first packet
+bool      haveAppIp = false;
+uint32_t  lastHelloMs = 0;
+bool      wifiUp = false;
+
+void startWifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // no modem sleep: packets arrive at once, not at the router's next DTIM beacon
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print(F("Wi-Fi: joining \"")); Serial.print(WIFI_SSID); Serial.println(F("\""));
+  if (udp.listen(LUMACUE_COSTUME_PORT)) {
+    udp.onPacket([](AsyncUDPPacket& pkt) {
+      // Runs in the network task: only queue it (and remember who sent it).
+      if (pkt.length() != sizeof(Packet)) return;
+      portENTER_CRITICAL(&qMux);
+      appIp = pkt.remoteIP();
+      haveAppIp = true;
+      portEXIT_CRITICAL(&qMux);
+      enqueue(pkt.data(), pkt.length());
+    });
+  } else {
+    Serial.println(F("ERROR: UDP listen failed"));
+  }
+}
+
+// Called from commsTask (with stateLock held): Wi-Fi status and the hello.
+void serviceWifi() {
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up != wifiUp) {
+    wifiUp = up;
+    if (up) { Serial.print(F("Wi-Fi connected, IP ")); Serial.print(WiFi.localIP()); Serial.print(F(" RSSI ")); Serial.println(WiFi.RSSI()); }
+    else Serial.println(F("Wi-Fi lost - reconnecting; the show keeps playing on the local clock"));
+  }
+  if (!up || millis() - lastHelloMs < 1000) return;
+  lastHelloMs = millis();
+  Hello h;
+  h.magic   = LUMACUE_MAGIC;
+  h.version = LUMACUE_PROTO_VERSION;
+  h.type    = LUMACUE_PKT_HELLO;
+  h.showId  = SHOW_ID;
+  h.dancer  = DANCER_ID;
+  h.state   = (uint8_t)state;
+  h.runId   = runId;
+  h.rssi    = (int8_t)WiFi.RSSI();
+  h.showMs  = state == ST_RUNNING ? millis() - showStartMillis : 0;
+  portENTER_CRITICAL(&qMux);
+  bool known = haveAppIp;
+  IPAddress to = appIp;
+  portEXIT_CRITICAL(&qMux);
+  // Broadcast until LumaCue has talked to us, then straight to it.
+  if (known) udp.writeTo((const uint8_t*)&h, sizeof(h), to, LUMACUE_APP_PORT);
+  else udp.broadcastTo((uint8_t*)&h, sizeof(h), LUMACUE_APP_PORT);
+}
+
+// Through a router some packets arrive a few to tens of ms late, never early.
+// So the least-delayed of the last few beacons is the best clock reading: each
+// START/BEACON is passed on as if it had arrived with that lowest delay. The
+// same correctClock() as the bench then eases or snaps the clock.
+const uint8_t LAG_WINDOW = 8;  // ~2 s of beacons
+int32_t lagSamples[LAG_WINDOW];
+uint8_t lagCount = 0, lagNext = 0, lagRun = 0;
+
+void smoothArrival(Packet& p) {
+  int32_t lag = (int32_t)(millis() - p.showMs);  // this board's millis minus LumaCue's show clock
+  int32_t best = lag;
+  for (uint8_t i = 0; i < lagCount; i++) if (lagSamples[i] < best) best = lagSamples[i];
+  // New run, or LumaCue's clock jumped (start from a point, big music sync): start over.
+  if (p.type == PKT_START || p.runId != lagRun || (lagCount && (lag - best > 200 || best - lag > 200))) {
+    lagCount = 0; lagNext = 0; lagRun = p.runId; best = lag;
+  }
+  lagSamples[lagNext] = lag;
+  lagNext = (lagNext + 1) % LAG_WINDOW;
+  if (lagCount < LAG_WINDOW) lagCount++;
+  p.showMs = millis() - best;
+}
 #endif
 
 // ---- Show logic (same as test_costume.ino) ----
@@ -291,14 +412,22 @@ void onPacket(const Packet& p) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println(F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
+  Serial.println(LINK_MODE == LINK_WIFI ? F("LumaCue costume (ESP32, Wi-Fi router) - Powered by Aswin Samuel")
+                                        : F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
 
-  FastLED.addLeds<WS2812B, PIN_STRIP_DATA, GRB>(reinterpret_cast<CRGB*>(pixels), NUM_PIXELS);
+  buildZoneTable();
+  ADD_LED_STRIPS();
   FastLED.setBrightness(BRIGHTNESS);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MILLIAMPS);
   memset(pixels, 0, sizeof(pixels));
   output();
 
+#if LINK_MODE == LINK_WIFI
+  startWifi();
+  Serial.print(F("Dancer ")); Serial.print(DANCER_ID);
+  Serial.print(F(", listening on UDP ")); Serial.print(LUMACUE_COSTUME_PORT);
+  Serial.print(F(". MAC ")); Serial.println(WiFi.macAddress());
+#else
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   esp_wifi_set_channel(LUMACUE_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
@@ -306,7 +435,7 @@ void setup() {
     Serial.println(F("ERROR: ESP-NOW failed to start"));
     while (true) {  // zone A blinks red fast
       memset(pixels, 0, sizeof(pixels));
-      if ((millis() / 100) % 2) for (uint8_t i = 0; i < NUM_PIXELS; i++) if (zoneOf(i) == 0) pixels[i] = { 255, 0, 0 };
+      if ((millis() / 100) % 2) for (uint16_t i = 0; i < NUM_PIXELS; i++) if (zoneOf(i) == 0) pixels[i] = { 255, 0, 0 };
       output();
       delay(10);
     }
@@ -314,7 +443,21 @@ void setup() {
   esp_now_register_recv_cb(onRecv);
   Serial.print(F("Radio OK (ESP-NOW, channel ")); Serial.print(LUMACUE_WIFI_CHANNEL);
   Serial.print(F("). MAC ")); Serial.println(WiFi.macAddress());
+#endif
+  printSegments();
   startTasks();
+}
+
+// Wiring check at boot: which segment is on which pin.
+void printSegments() {
+  Serial.print(NUM_ZONES); Serial.print(F(" segments, ")); Serial.print(NUM_PIXELS); Serial.println(F(" LEDs:"));
+  uint16_t first = 0;
+  for (uint8_t z = 0; z < NUM_ZONES; z++) {
+    Serial.print(F("  ")); Serial.print((char)('A' + z)); Serial.print(F(" ")); Serial.print(ZONE_NAMES[z]);
+    Serial.print(F(": ")); Serial.print(ZONE_LEDS[z]); Serial.print(F(" LEDs on GPIO ")); Serial.print(ZONE_PINS[z]);
+    Serial.print(F(" (pixels ")); Serial.print(first); Serial.print(F("-")); Serial.print(first + ZONE_LEDS[z] - 1); Serial.println(F(")"));
+    first += ZONE_LEDS[z];
+  }
 }
 
 // ---- Dual core: radio and show logic on core 0, LED rendering on core 1 ----
@@ -330,7 +473,15 @@ void commsTask(void*) {
   for (;;) {
     Packet p;
     xSemaphoreTake(stateLock, portMAX_DELAY);
-    while (dequeue(p)) onPacket(p);
+    while (dequeue(p)) {
+#if LINK_MODE == LINK_WIFI
+      if ((p.type == PKT_START || p.type == PKT_BEACON) && p.magic == LUMACUE_MAGIC) smoothArrival(p);
+#endif
+      onPacket(p);
+    }
+#if LINK_MODE == LINK_WIFI
+    serviceWifi();
+#endif
     if (state == ST_RUNNING) {
       if (millis() - showStartMillis >= SHOW_LENGTH_MS) {
         state = ST_DONE;

@@ -36,15 +36,16 @@ LumaCue is a complete toolchain for **synchronised LED costume shows**: a crew o
  Song ──► Show Studio ──────────────► Costume firmware (.ino per dancer)
           timeline · auto cues            │  show compiled into flash
           digital twin · preflight        ▼
-                                     Dancer costumes (Nano + NRF24  or  ESP32 + ESP-NOW)
- Show Mode ──USB──► Base station ──radio──►  ARM · START · time beacons · BLACKOUT
-   music sync (every 2 s)                     each costume renders its own cues at 100 fps
+                                     Dancer costumes (ESP32 on a Wi-Fi router, or Nano + NRF24 / ESP32 + ESP-NOW)
+ Show Mode ──UDP──► show Wi-Fi router ──────►  ARM · START · time beacons · BLACKOUT   (no base station)
+ Show Mode ──USB──► Base station ──radio──►     (ESP-NOW / NRF24 alternative)
+   music sync (every 2 s)                       each costume renders its own cues at 100 fps
 ```
 
 | Piece | Hardware | Status |
 |---|---|---|
 | Bench prototype | Arduino Nano + NRF24L01+, 5 mm bi-colour LEDs or WS2812B | Compiles (5–13 KB flash). **Not yet run on real hardware** |
-| Show costume | ESP32 + ESP-NOW, WS2812B strips, dual-core (radio on core 0, rendering on core 1) | Written and checked against the bench logic by tests. **Not yet compiled on hardware** |
+| Show costume | ESP32 on the show's **Wi-Fi router** (LumaCue desktop app is the base station; ESP-NOW + base board still possible), WS2812B strips, **up to 16 segments each on its own GPIO pin** (LED counts and pins set in Costume Setup, written into the firmware), dual-core (radio on core 0, rendering on core 1) | **Compiles** (5 Dec 2026, macOS, core 3.3.12: base 67 %, 11-segment Wi-Fi suit 75 % of flash). **Not yet flashed or run on an ESP32** |
 | Show Studio | Any laptop, Chrome or Edge (Web Serial for USB) | Working, 170+ automated tests |
 
 ## Repository layout
@@ -74,11 +75,11 @@ npm install
 npm run dev            # open http://localhost:3000
 ```
 
-1. **Costume setup:** pick a template (Bench test, Hand bands + jacket, Full suit…).
+1. **Costume setup:** pick a template (Bench test, Hand bands + jacket, Full suit, **LED suit (segments)**…), then type each segment's LED count and pick its ESP32 GPIO pin.
 2. **Load music**, then press **✨ Auto cues**, and edit the clips on the timeline.
 3. **Preview** on the digital twin, then **Costume firmware** downloads one dancer or all dancers.
 4. Flash the sketches (Arduino IDE, or GitHub Actions plus browser flashing for ESP32).
-5. **Show Mode:** CONNECT USB (or SIMULATE without hardware), then ARM, then START.
+5. **Show Mode:** CONNECT WI-FI (costumes on the show router, see [`firmware/esp32/`](firmware/esp32/README.md)), or CONNECT USB for a base station board, or SIMULATE without hardware; then ARM, then START.
 
 Full workflow: [`lumacue/README.md`](lumacue/README.md).
 
@@ -92,12 +93,34 @@ npm test               # unit + integration tests (Vitest)
 npm run check          # types + lint + tests
 ```
 
+### Compiling the ESP32 firmware on macOS / Linux
+
+The ESP32 build works on a Mac (unlike the Windows laptop, where Smart App Control blocks the compiler). Keep a separate Arduino setup in a folder **without spaces**, so it doesn't change the Arduino IDE's own boards:
+
+```bash
+D=$HOME/.lumacue-arduino && mkdir -p $D
+printf 'board_manager:\n  additional_urls:\n    - https://espressif.github.io/arduino-esp32/package_esp32_index.json\ndirectories:\n  data: %s/data\n  downloads: %s/downloads\n  user: %s/user\nnetwork:\n  connection_timeout: 1800s\n' $D $D $D > $D/arduino-cli.yaml
+arduino-cli --config-file $D/arduino-cli.yaml core update-index
+arduino-cli --config-file $D/arduino-cli.yaml core install esp32:esp32@3.3.12
+arduino-cli --config-file $D/arduino-cli.yaml lib install FastLED@3.10.8
+arduino-cli --config-file $D/arduino-cli.yaml compile -b esp32:esp32:esp32 firmware/esp32/costume
+```
+
+End-to-end (auto-cue a show, export a dancer's ESP32 firmware, compile it):
+
+```bash
+cd lumacue
+ARDUINO_CLI=$(which arduino-cli) ARDUINO_ESP32_DATA=$HOME/.lumacue-arduino/data \
+ARDUINO_LIBRARIES=$HOME/.lumacue-arduino/user/libraries npx vitest run tests/firmware-compile.test.ts
+```
+
 The tests keep the TypeScript twin and the C++ firmware in step: the costume renderer, sync state machine, serial commands and packet layout are checked against the `.ino` sketches, and a virtual bench simulates drift, packet loss and late joins.
 
 ## Roadmap
 
 - [ ] First run on real hardware: bench test T1–T12, then a full costume
-- [ ] First ESP32 compile and flash (CI build is ready)
+- [x] First ESP32 compile (5 Dec 2026, on macOS; see [session report](led-dance-research/session_report_2026-12-05_mac_setup.md))
+- [ ] First ESP32 flash and bench run
 - [ ] Live show with about 10 dancers (December 2026), then a demo video
 - [x] Desktop app for Windows, Linux and macOS (v0.2.0)
 - [ ] [PoseCue](https://github.com/aswinsamuel-codes/PoseCue): film a dancer and generate cues from their moves

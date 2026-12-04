@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { PLACEMENTS } from '@/lib/show/body'
 import { benchZoneLeds } from '@/lib/show/bench'
+import { checkPins } from '@/lib/show/esp32-pins'
 
 describe('costume templates', () => {
   const placements = new Set<string>(PLACEMENTS.map((p) => p.id))
   for (const t of COSTUME_TEMPLATES) {
     it(`${t.label}: valid zones with stable ids a, b, c…`, () => {
-      expect(t.zones.map((z) => z.id)).toEqual('abcdefgh'.slice(0, t.zones.length).split(''))
+      expect(t.zones.map((z) => z.id)).toEqual('abcdefghijklmnop'.slice(0, t.zones.length).split(''))
       for (const z of t.zones) {
         expect(placements.has(z.placement)).toBe(true)
         expect(z.leds).toBeGreaterThan(0)
@@ -16,6 +17,13 @@ describe('costume templates', () => {
       expect(benchZoneLeds(t.zones.map((z) => z.leds))).toEqual([0, 1, 2].map((i) => t.zones[i]?.leds ?? 0))
     })
   }
+  it('the LED suit has a strip per segment, each on its own safe ESP32 pin', () => {
+    const suit = COSTUME_TEMPLATES.find((t) => t.id === 'led-suit')!
+    expect(suit.zones.map((z) => z.name)).toEqual(['Hat', 'Body left', 'Body right', 'Arm left', 'Arm right', 'Glove left', 'Glove right', 'Leg left', 'Leg right', 'Shoe left', 'Shoe right'])
+    const pins = suit.zones.map((z) => z.pin)
+    expect(new Set(pins).size).toBe(pins.length)
+    expect(checkPins(suit.zones).filter((x) => x.message.includes('GPIO') && !x.message.includes('separate strips'))).toEqual([])
+  })
   it('the bench template matches the bench firmware', () => {
     expect(COSTUME_TEMPLATES[0].zones.map((z) => z.leds)).toEqual([20, 20, 20])
   })

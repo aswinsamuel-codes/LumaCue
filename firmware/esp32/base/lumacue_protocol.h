@@ -1,4 +1,4 @@
-// LumaCue radio protocol, version 1 — ESP32 / ESP-NOW build.
+// LumaCue radio protocol, version 1 — ESP32 build (ESP-NOW or Wi-Fi router).
 // Same 10-byte packet as firmware/bench_sync_test (NRF24), so the sync logic,
 // LumaCue Show Mode and the simulator are shared. This file is duplicated in
 // esp32/base/ and esp32/costume/ (Arduino sketches cannot share headers
@@ -11,6 +11,27 @@
 
 // ESP-NOW: base and costumes must be on the same Wi-Fi channel (no router needed).
 #define LUMACUE_WIFI_CHANNEL 1
+
+// Wi-Fi router link (no base station): LumaCue (desktop app) sends the same
+// Packet below to each costume by UDP; costumes listen on LUMACUE_COSTUME_PORT.
+// Each costume announces itself to LumaCue on LUMACUE_APP_PORT with a Hello
+// every second, so Show Mode can list which dancers are online.
+#define LUMACUE_COSTUME_PORT 4210
+#define LUMACUE_APP_PORT     4211
+#define LUMACUE_PKT_HELLO    5
+
+// 12 bytes, costume -> LumaCue only.
+struct __attribute__((packed)) Hello {
+  uint8_t  magic;    // LUMACUE_MAGIC
+  uint8_t  version;  // LUMACUE_PROTO_VERSION
+  uint8_t  type;     // LUMACUE_PKT_HELLO
+  uint8_t  showId;   // show stored in this costume
+  uint8_t  dancer;   // dancer number, 1-based
+  uint8_t  state;    // 0 idle, 1 armed, 2 running, 3 done
+  uint8_t  runId;    // run it is playing (state 2)
+  int8_t   rssi;     // Wi-Fi signal, dBm
+  uint32_t showMs;   // its show clock (state 2), else 0
+};
 
 enum PacketType : uint8_t {
   PKT_ARM      = 1,  // "get ready for show <showId>"

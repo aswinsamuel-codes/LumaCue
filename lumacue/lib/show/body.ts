@@ -6,7 +6,12 @@
  * the user drew on the front and back of the body ('custom').
  */
 
-export type Placement = 'arms' | 'chest' | 'legs' | 'head' | 'belt' | 'hands' | 'custom'
+export type Placement =
+  | 'arms' | 'chest' | 'legs' | 'head' | 'belt' | 'hands'
+  // One side each, for costumes with a strip per limb. Left/right = the dancer's own
+  // (the dancer's left is on the audience's right, x > 50 in the front view).
+  | 'hat' | 'body-l' | 'body-r' | 'arm-l' | 'arm-r' | 'glove-l' | 'glove-r' | 'leg-l' | 'leg-r' | 'shoe-l' | 'shoe-r'
+  | 'custom'
 
 /** A point on the figure. `back` = on the back of the body (x still as seen from the front). */
 export interface Pt { x: number; y: number; back?: boolean }
@@ -46,6 +51,17 @@ export const PLACEMENTS: { id: Exclude<Placement, 'custom'>; label: string; path
   { id: 'head', label: 'Head / hood', paths: [circle(50, 21, 12)] },
   { id: 'belt', label: 'Belt', paths: [[p(36, 104), p(64, 104)]] },
   { id: 'hands', label: 'Hand bands', paths: [circle(13, 113, 5, 12), circle(87, 113, 5, 12)] },
+  { id: 'hat', label: 'Hat', paths: [[p(36, 13), p(43, 9), p(50, 8), p(57, 9), p(64, 13)]] },
+  { id: 'body-l', label: 'Body, left half', paths: [[p(56, 44), p(60, 74), p(58, 106)]] },
+  { id: 'body-r', label: 'Body, right half', paths: [[p(44, 44), p(40, 74), p(42, 106)]] },
+  { id: 'arm-l', label: 'Arm, left', paths: [[p(66, 45), p(78, 78), p(85, 104)]] },
+  { id: 'arm-r', label: 'Arm, right', paths: [[p(34, 45), p(22, 78), p(15, 104)]] },
+  { id: 'glove-l', label: 'Glove, left', paths: [circle(87, 113, 5, 12)] },
+  { id: 'glove-r', label: 'Glove, right', paths: [circle(13, 113, 5, 12)] },
+  { id: 'leg-l', label: 'Leg, left', paths: [[p(56, 112), p(59, 152), p(61, 186)]] },
+  { id: 'leg-r', label: 'Leg, right', paths: [[p(44, 112), p(41, 152), p(39, 186)]] },
+  { id: 'shoe-l', label: 'Shoe, left', paths: [[p(57, 194), p(61, 196), p(67, 196)]] },
+  { id: 'shoe-r', label: 'Shoe, right', paths: [[p(43, 194), p(39, 196), p(33, 196)]] },
 ]
 
 const PLACEMENT_BY_ID = Object.fromEntries(PLACEMENTS.map((pl) => [pl.id, pl])) as Record<Exclude<Placement, 'custom'>, (typeof PLACEMENTS)[number]>

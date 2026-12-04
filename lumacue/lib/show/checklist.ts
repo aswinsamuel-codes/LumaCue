@@ -12,7 +12,9 @@ export interface CheckItem {
 }
 
 export interface ChecklistInput {
-  baseKind: 'usb' | 'simulator' | null
+  baseKind: 'usb' | 'simulator' | 'wifi' | null
+  /** Wi-Fi link: dancers whose costume has said hello in the last few seconds. */
+  costumesOnline?: number[]
   baseShowLengthMs: number | null
   showLengthMs: number
   firmware: ('ok' | 'stale' | 'never')[]   // per dancer
@@ -39,10 +41,21 @@ export function showChecklist(i: ChecklistInput): CheckItem[] {
   items.push(
     i.baseKind === 'usb'
       ? { id: 'base', level: 'ok', text: 'Base station connected over USB' }
+      : i.baseKind === 'wifi'
+        ? { id: 'base', level: 'ok', text: 'Wi-Fi link on: this computer is the base station' }
       : i.baseKind === 'simulator'
         ? { id: 'base', level: 'warn', text: 'Simulator connected: no costumes are being controlled' }
         : { id: 'base', level: 'fail', text: 'Base station not connected' },
   )
+
+  if (i.baseKind === 'wifi') {
+    const online = new Set(i.costumesOnline ?? [])
+    const dancers = i.dancers ?? 0
+    const missing = Array.from({ length: dancers }, (_, d) => d + 1).filter((d) => !online.has(d))
+    items.push(missing.length
+      ? { id: 'costumes-online', level: missing.length === dancers ? 'fail' : 'warn', text: `Costume${missing.length > 1 ? 's' : ''} not online: dancer ${missing.join(', ')}` }
+      : { id: 'costumes-online', level: 'ok', text: `All ${dancers} costumes online` })
+  }
 
   if (i.baseKind) {
     if (i.baseShowLengthMs === null) items.push({ id: 'base-length', level: 'warn', text: "Base station hasn't reported its show length yet" })
