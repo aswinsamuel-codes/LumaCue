@@ -76,9 +76,9 @@ export default function TopBar() {
         />
         <LinkStatus
           label="COSTUME BASE"
-          state={baseKind === 'simulator' ? 'SIM' : baseConnected ? 'USB' : 'OFFLINE'}
+          state={baseKind === 'simulator' ? 'SIM' : !baseConnected ? 'OFFLINE' : baseKind === 'wifi' ? 'WI-FI' : 'USB'}
           tone={baseKind === 'simulator' ? 'wait' : baseConnected ? 'ok' : 'off'}
-          title={baseKind === 'simulator' ? 'Simulated base station: no costumes are being controlled' : baseConnected ? 'Base station connected over USB' : 'Connect it from the Show Mode tab; reconnects automatically after that'}
+          title={baseKind === 'simulator' ? 'Simulated base station: no costumes are being controlled' : baseConnected ? (baseKind === 'wifi' ? 'This computer is the base station on the show router (Wi-Fi)' : 'Base station connected over USB') : 'Connect it from the Show Mode tab; reconnects automatically after that'}
         />
         <Clock />
       </div>

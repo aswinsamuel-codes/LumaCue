@@ -36,15 +36,16 @@ LumaCue is a complete toolchain for **synchronised LED costume shows**: a crew o
  Song ──► Show Studio ──────────────► Costume firmware (.ino per dancer)
           timeline · auto cues            │  show compiled into flash
           digital twin · preflight        ▼
-                                     Dancer costumes (Nano + NRF24  or  ESP32 + ESP-NOW)
- Show Mode ──USB──► Base station ──radio──►  ARM · START · time beacons · BLACKOUT
-   music sync (every 2 s)                     each costume renders its own cues at 100 fps
+                                     Dancer costumes (ESP32 on a Wi-Fi router, or Nano + NRF24 / ESP32 + ESP-NOW)
+ Show Mode ──UDP──► show Wi-Fi router ──────►  ARM · START · time beacons · BLACKOUT   (no base station)
+ Show Mode ──USB──► Base station ──radio──►     (ESP-NOW / NRF24 alternative)
+   music sync (every 2 s)                       each costume renders its own cues at 100 fps
 ```
 
 | Piece | Hardware | Status |
 |---|---|---|
 | Bench prototype | Arduino Nano + NRF24L01+, 5 mm bi-colour LEDs or WS2812B | Compiles (5–13 KB flash). **Not yet run on real hardware** |
-| Show costume | ESP32 + ESP-NOW, WS2812B strips, **up to 16 segments each on its own GPIO pin** (LED counts and pins set in Costume Setup, written into the firmware), dual-core (radio on core 0, rendering on core 1) | **Compiles** (5 Dec 2026, macOS, core 3.3.12: base 67 %, 11-segment suit 74 % of flash). **Not yet flashed or run on an ESP32** |
+| Show costume | ESP32 on the show's **Wi-Fi router** (LumaCue desktop app is the base station; ESP-NOW + base board still possible), WS2812B strips, **up to 16 segments each on its own GPIO pin** (LED counts and pins set in Costume Setup, written into the firmware), dual-core (radio on core 0, rendering on core 1) | **Compiles** (5 Dec 2026, macOS, core 3.3.12: base 67 %, 11-segment Wi-Fi suit 75 % of flash). **Not yet flashed or run on an ESP32** |
 | Show Studio | Any laptop, Chrome or Edge (Web Serial for USB) | Working, 170+ automated tests |
 
 ## Repository layout
@@ -78,7 +79,7 @@ npm run dev            # open http://localhost:3000
 2. **Load music**, then press **✨ Auto cues**, and edit the clips on the timeline.
 3. **Preview** on the digital twin, then **Costume firmware** downloads one dancer or all dancers.
 4. Flash the sketches (Arduino IDE, or GitHub Actions plus browser flashing for ESP32).
-5. **Show Mode:** CONNECT USB (or SIMULATE without hardware), then ARM, then START.
+5. **Show Mode:** CONNECT WI-FI (costumes on the show router, see [`firmware/esp32/`](firmware/esp32/README.md)), or CONNECT USB for a base station board, or SIMULATE without hardware; then ARM, then START.
 
 Full workflow: [`lumacue/README.md`](lumacue/README.md).
 

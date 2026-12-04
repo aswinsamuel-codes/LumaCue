@@ -1,4 +1,34 @@
-# LumaCue on ESP32 (ESP-NOW) — the planned costume controller
+# LumaCue on ESP32 (Wi-Fi router or ESP-NOW) — the planned costume controller
+
+## Wi-Fi router link, no base station (5 Dec 2026) — now the default
+
+The costumes join **one Wi-Fi router** and the **LumaCue desktop app is the base station**: no base station board.
+Show Mode → **CONNECT WI-FI**. The app sends the same ARM / START / time BEACON / BLACKOUT packets as `base.ino`
+(same 10-byte packet, same commands, same printed lines), over UDP on the router. Each costume still plays the show
+from its own memory, so a late or lost packet never freezes the lights; beacons only correct the clock.
+
+```
+ LumaCue app (laptop) ──Wi-Fi/Ethernet──► show router ──2.4 GHz──► costume 1 … costume 5 (ESP32)
+   UDP 4211 ◄── hello every 1 s (dancer, state, signal)         UDP 4210 ◄── ARM · START · BEACON · BLACKOUT
+```
+
+| | |
+|---|---|
+| Ports | costumes listen on **UDP 4210**, the app on **UDP 4211** (`lumacue_protocol.h`, `lumacue/lib/wifi/protocol.ts`) |
+| Finding costumes | each costume sends a 12-byte **hello** every second (broadcast until it knows the app's address, then direct). Show Mode lists every dancer: IP, state, signal (⚠ below −75 dBm); the checklist names dancers not online |
+| Low delay | START and beacons go **direct to each costume** (unicast: the router sends them at once and retries); broadcasts can wait for the router's DTIM beacon, so they are only an extra copy of ARM and BLACKOUT. `WiFi.setSleep(false)` on the costume; it keeps the **fastest** of the last 8 beacons (`smoothArrival`), so a beacon the router held back cannot pull the clock late |
+| Firmware | the download writes the router name, password and dancer number into `costume.ino` (`// LINK` block); no base files in the zip. Choose **LINK: Wi-Fi router** in the firmware dialog. ESP-NOW + `base.ino` still available (**LINK: ESP-NOW**) |
+| Security | the app's `/api/wifi` only takes commands from Show Studio open on the same computer (server on 127.0.0.1, same-origin check). The Wi-Fi password is not saved by LumaCue and not in the firmware record. The Docker image has the link off (`LUMACUE_WIFI=off`) |
+
+**Router setup (show night):**
+1. A **dedicated router** just for the show (no internet needed). Use **2.4 GHz** (the ESP32 has no 5 GHz), a **fixed channel 1, 6 or 11** (pick the emptiest at the venue), **WPA2**, a 20 MHz channel width.
+2. Put the router **high and in view of the stage**, not behind the stage or a rack. Big stage: keep it within ~30 m; costumes show their signal in Show Mode, aim for better than −70 dBm.
+3. Optional: give each costume a **fixed address** (DHCP reservation by MAC). Not required: the app learns each costume's address from its hello.
+4. Connect the laptop to the same router (an Ethernet cable is best). Run the **desktop app** or `npm run dev` (not the Docker image). The first time, macOS asks to allow incoming connections for LumaCue/node: **Allow**, or no hellos arrive.
+5. Download each dancer's firmware with the router's name and password, flash it, power the costumes, then **CONNECT WI-FI**: all 5 dancers should show *online* before ARM.
+
+The ESP32 has no SSH: the app talks to each costume directly over UDP. Firmware is still flashed over USB (updating over Wi-Fi, OTA, is a possible next step).
+
 
 **Update (5 Dec 2026): both sketches now compile** on macOS with arduino-esp32 core 3.3.12 + FastLED 3.10.8 (base 888 KB / 67 % flash, costume 941 KB / 71 % flash, no errors), and LumaCue's end-to-end ESP32 compile test passes. **Still never flashed or run on an ESP32.** Mac setup: see "Compiling the ESP32 firmware on macOS / Linux" in the root README.
 

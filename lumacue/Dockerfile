@@ -12,7 +12,7 @@ RUN npm run build:standalone
 
 FROM node:22-alpine AS run
 WORKDIR /app/server
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 LUMACUE_FIRMWARE_DIR=/app/firmware
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 LUMACUE_FIRMWARE_DIR=/app/firmware LUMACUE_WIFI=off
 COPY --from=build --chown=root:root /app/.next/standalone ./
 COPY --chown=root:root firmware /app/firmware
 USER node

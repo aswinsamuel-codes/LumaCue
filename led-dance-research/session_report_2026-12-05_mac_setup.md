@@ -52,11 +52,36 @@ pin (GPIO 5)**, and LED counts beyond the first 3 zones had to be hard-coded by 
 
 **Open question for the owner:** the brief said "10 segments" but listed 11 parts (shoes as one strip each). The template has 11. If both shoes share one strip, delete one shoe segment, or give both shoes the same pin and keep them next to each other in the list (they then chain).
 
+## Part 3 — Wi-Fi router link (no base station) and exact LED counts in the costume view
+
+**Owner's plan (5 Dec 2026):** all costumes wireless on **one Wi-Fi router**, one protocol, controlled from the LumaCue
+desktop app, **no base station board**. Big stage, **5 dancers**.
+
+**Measured on the costume (noted here, not built into the template — each costume's counts are typed into Costume
+Setup, so they can be changed any time):** pant left leg **106 LEDs**, right leg **105 LEDs**; shoes: 25 cm of strip round
+the sole of each shoe (≈15 LEDs at 60 LED/m). Other segments still to be measured.
+
+| Change | Where |
+|---|---|
+| LumaCue server is the base station: UDP socket on 4211, same commands and printed lines as `base.ino`, START/beacons unicast to each costume, ARM/BLACKOUT also broadcast | `lumacue/lib/wifi/wifi-base.ts`, `protocol.ts`, `app/api/wifi/route.ts` (event stream + commands), `guard.ts` |
+| Show Mode: **CONNECT WI-FI**, "costumes on the router" table (dancer, IP, state, signal), checklist item for dancers not online, header badge **WI-FI** | `ShowModeView.tsx`, `wifi-link.ts`, `useCostumeStore.ts`, `checklist.ts`, `TopBar.tsx` |
+| Costume firmware: `LINK_MODE` Wi-Fi (default) or ESP-NOW; joins the router, hello every 1 s, fastest-of-8 beacon filter, no Wi-Fi power save | `firmware/esp32/costume/costume.ino`, `lumacue_protocol.h` (Hello packet, ports) |
+| Firmware dialog: LINK selector, router name and password (password kept in memory only); dancer number written per costume; no base files in Wi-Fi zips | `TimelineView.tsx`, `firmware-bundle.ts` |
+| Costume view **ESP32**: what the ESP32 firmware lights, with every segment and its exact LED count from Costume Setup (e.g. "11 segments, 304 LEDs (20/30/…)") | `StageCanvas.tsx`, `bench.ts` |
+| Security: dev server bound to 127.0.0.1, API only from Show Studio's own page on this computer, link off in Docker | `package.json`, `guard.ts`, `Dockerfile` |
+
+**Verified:**
+- Types, lint, full test suite: **191 passed**, 4 skipped. New `tests/wifi.test.ts` (13 tests): protocol matches the C header (ports, types, struct sizes, byte layout); the app as base station against a fake costume over real UDP (hello → online → offline, ARM ×3, START ×3 with real show time, beacons, BLACKOUT, music sync, STATUS, show end); API guard; firmware LINK block, dancer numbers, refused router settings.
+- **Compiled for ESP32**: 11-segment suit on Wi-Fi with legs 106/105 and a 3-minute show → **985,619 bytes (75 % of flash)**.
+- In the browser with 3 fake costumes on this computer: CONNECT WI-FI listed dancers 1, 2, 4 online, 3 and 5 "not seen", signal warning on −79 dBm; ARM → START (all *running*) → BLACKOUT (all *idle*); ESP32 costume view shows the exact counts.
+
+**Not verified (needs hardware):** a real router and ESP32s: timing on the stage (aim: beacons arrive within a few ms), signal at the far side of the stage, all 5 costumes at once.
+
 ## Not done yet / next steps
 
 1. **Plug in an ESP32** (USB) and check that a `/dev/cu.usbserial-*` or `/dev/cu.SLAB_*` / `/dev/cu.wchusbserial*` port appears. No ESP32 was connected during this session.
-2. Flash `base.ino` to one board and `costume.ino` to another (`arduino-cli upload -b esp32:esp32:esp32 -p <port>`), then open Show Mode → CONNECT USB → ARM → START.
+2. Set up the show router (see `firmware/esp32/README.md` → Wi-Fi router link), download costume firmware with its name and password, flash one costume (`arduino-cli upload -b esp32:esp32:esp32 -p <port>`), then Show Mode → CONNECT WI-FI → ARM → START.
 3. Check the boot wiring printout against the costume; test one strip per pin, then all 11 at once (frame rate, colours on the first LED: 3.3 V data).
 4. Run the ESP32 test-plan additions in `firmware/esp32/README.md`, then bench T1–T12.
-5. Measure the real LED count of every segment and enter it in Costume Setup.
+5. Enter the measured counts in Costume Setup (legs 106 / 105, shoes ~15) and measure the hat, body, arms and gloves.
 6. Review the npm audit warnings.

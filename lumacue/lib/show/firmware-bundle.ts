@@ -30,6 +30,7 @@ const SHOW_LENGTH = /const uint32_t SHOW_LENGTH_MS(\s*)=\s*\d+;/
 const OUTPUT_MODE = /#define OUTPUT_MODE MODE_\w+/
 const ZONE_SIZES = /constexpr uint8_t ZONE_A_LEDS = \d+, ZONE_B_LEDS = \d+, ZONE_C_LEDS = \d+;/
 const BRIGHTNESS = /const uint8_t  BRIGHTNESS     = \d+;/
+const LINK = /([ \t]*)\/\/ LINK begin\r?\n[\s\S]*?\/\/ LINK end/
 const SEGMENTS = /([ \t]*)\/\/ SEGMENTS begin\r?\n[\s\S]*?\/\/ SEGMENTS end/
 // LED positions for the canvas effects, between marker comments (kept so the sketch can be filled again).
 const PIX_POS_STRIP = /([ \t]*)\/\/ PIX_POS strip begin\r?\n[\s\S]*?\/\/ PIX_POS strip end/
@@ -67,6 +68,44 @@ export interface StripSettings {
   shapes?: ZoneShape[]   // where each zone sits on the body: preset or drawn lines (LED positions for the canvas effects)
   pins?: (number | undefined)[]  // ESP32: GPIO data pin of each zone
   names?: string[]       // zone names, printed by the ESP32 at boot and in the sketch comments
+  link?: CostumeLink     // ESP32: how show commands reach the costume (default ESP-NOW with a base station)
+}
+
+/** ESP32 link: the show's Wi-Fi router (LumaCue sends UDP, no base station) or ESP-NOW from a base station on USB. */
+export interface CostumeLink {
+  mode: 'wifi' | 'espnow'
+  ssid?: string
+  password?: string
+}
+
+/** Problems with the Wi-Fi settings that would stop a costume joining the router; empty if fine. */
+export function checkWifi(link: CostumeLink): string[] {
+  if (link.mode !== 'wifi') return []
+  const out: string[] = []
+  const ascii = /^[\x20-\x7e]*$/
+  const ssid = link.ssid ?? '', pw = link.password ?? ''
+  if (!ssid.trim()) out.push('Enter the Wi-Fi name (SSID) of the show router')
+  else if (ssid.length > 32) out.push('Wi-Fi name is longer than 32 characters')
+  else if (!ascii.test(ssid)) out.push('Wi-Fi name has characters other than plain letters, digits and symbols')
+  if (pw && (pw.length < 8 || pw.length > 63)) out.push('Wi-Fi password must be 8–63 characters (or empty for an open network)')
+  else if (!ascii.test(pw)) out.push('Wi-Fi password has characters other than plain letters, digits and symbols')
+  return out
+}
+
+/** A C string literal for the sketch (checked ASCII). */
+const cLiteral = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+
+function linkBlock(indent: string, link: CostumeLink, dancer: number) {
+  const problems = checkWifi(link)
+  if (problems.length) throw new Error(problems.join('; '))
+  return [
+    `${indent}// LINK begin`,
+    `${indent}#define LINK_MODE ${link.mode === 'wifi' ? 'LINK_WIFI' : 'LINK_ESPNOW'}`,
+    `${indent}const char* const WIFI_SSID     = ${cLiteral(link.mode === 'wifi' ? link.ssid ?? '' : '')};  // the show's Wi-Fi router`,
+    `${indent}const char* const WIFI_PASSWORD = ${cLiteral(link.mode === 'wifi' ? link.password ?? '' : '')};`,
+    `${indent}const uint8_t     DANCER_ID     = ${dancer + 1};          // shown in Show Mode`,
+    `${indent}// LINK end`,
+  ].join('\n')
 }
 
 /** Text safe inside a C string literal (printable ASCII only). */
@@ -144,6 +183,10 @@ export function buildFirmware(
     ? replaceOnce(costume, PIX_POS_STRIP, (_, indent) => pixPosBlock(benchPositions('strip', sizes.map((leds, i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i % 3]), leds })), 'esp32'), indent, 'strip'), 'the PIX_POS strip markers')
     : fillPixPos(costume, [0, 1, 2].map((i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i]), leds: strip.zoneLeds[i] ?? 0 })))
 
+  const link: CostumeLink = board === 'esp32' ? strip.link ?? { mode: 'espnow' } : { mode: 'espnow' }
+  const wifi = board === 'esp32' && link.mode === 'wifi'
+  if (board === 'esp32') costume = replaceOnce(costume, LINK, (_, indent) => linkBlock(indent, link, dancer), 'the LINK block')
+
   const base = len(t.baseIno)
 
   const readme = [
@@ -151,9 +194,19 @@ export function buildFirmware(
     `Show length: ${(lengthMs / 1000).toFixed(1)} s · LED output: ${output === 'strip' ? `WS2812B strip (needs the FastLED library): ${board === 'esp32' ? `${sizes.length} segments, ${sizes.reduce((x, y) => x + y, 0)} LEDs` : `zones A/B/C = ${a}/${b}/${c} LEDs`}, brightness ${level}/255` : '5 mm bi-colour LEDs'}`,
     ...(board === 'esp32' ? ['', 'Wiring (each data pin via ~330 ohm to the first LED\'s DIN):', ...sizes.map((n, i) => `  ${String.fromCharCode(65 + i)}  ${(strip.names?.[i] ?? `Zone ${String.fromCharCode(65 + i)}`).padEnd(22)} ${String(n).padStart(4)} LEDs  GPIO ${pins[i]}`)] : []),
     '',
-    `1. Unzip, then open ${info.base}/${info.base}.ino in the Arduino IDE and upload it to the base station.`,
-    `2. Open ${info.costume}/${info.costume}.ino and upload it to the costume.`,
-    '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
+    ...(wifi
+      ? [
+        `Link: Wi-Fi router "${link.ssid}" (no base station). LumaCue sends the show commands to each costume by UDP.`,
+        '',
+        `1. Unzip, open ${info.costume}/${info.costume}.ino in the Arduino IDE and upload it to Dancer ${dancer + 1}'s costume.`,
+        '2. Switch the router on, then the costume: Serial Monitor (115200) shows "Wi-Fi connected, IP ...".',
+        '3. Connect this laptop to the same router. In the LumaCue desktop app, Show Mode: CONNECT WI-FI, check the dancer is online, then ARM, START.',
+      ]
+      : [
+        `1. Unzip, then open ${info.base}/${info.base}.ino in the Arduino IDE and upload it to the base station.`,
+        `2. Open ${info.costume}/${info.costume}.ino and upload it to the costume.`,
+        '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
+      ]),
     '',
     `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
     `Wiring and tests: ${info.docs} in the LumaCue repo.`,
@@ -161,8 +214,11 @@ export function buildFirmware(
   ].join('\r\n')
 
   return [
-    { path: `${info.base}/${info.base}.ino`, text: stamp + base },
-    { path: `${info.base}/lumacue_protocol.h`, text: t.baseProtocol },
+    // Wi-Fi: LumaCue itself is the base station, so there is no base sketch.
+    ...(wifi ? [] : [
+      { path: `${info.base}/${info.base}.ino`, text: stamp + base },
+      { path: `${info.base}/lumacue_protocol.h`, text: t.baseProtocol },
+    ]),
     { path: `${info.costume}/${info.costume}.ino`, text: stamp + costume },
     { path: `${info.costume}/lumacue_protocol.h`, text: t.costumeProtocol },
     { path: 'README.txt', text: readme },
@@ -195,9 +251,18 @@ export function buildFirmwareForAll(
     `LumaCue firmware for "${project.name.replace(/[\r\n]+/g, ' ')}": all ${project.dancers} dancers`,
     `Show length: ${(Math.round(project.lengthMs) / 1000).toFixed(1)} s · LED output: ${board === 'esp32' || output === 'strip' ? 'WS2812B strip (needs the FastLED library)' : '5 mm bi-colour LEDs'}`,
     '',
-    `1. Upload ${info.base}/${info.base}.ino to the base station (once).`,
-    `2. For each dancer, upload dancer_NN/${info.costume}/${info.costume}.ino to that dancer's costume. Label the boards!`,
-    '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
+    ...(board === 'esp32' && strip?.link?.mode === 'wifi'
+      ? [
+        `Link: Wi-Fi router "${strip.link.ssid}" (no base station). Each sketch has its dancer number built in.`,
+        `1. For each dancer, upload dancer_NN/${info.costume}/${info.costume}.ino to that dancer's costume. Label the boards!`,
+        '2. Switch the router on, then the costumes. Connect this laptop to the same router.',
+        '3. In the LumaCue desktop app, Show Mode: CONNECT WI-FI, check every dancer is online, then ARM, START.',
+      ]
+      : [
+        `1. Upload ${info.base}/${info.base}.ino to the base station (once).`,
+        `2. For each dancer, upload dancer_NN/${info.costume}/${info.costume}.ino to that dancer's costume. Label the boards!`,
+        '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
+      ]),
     '',
     `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
     '',

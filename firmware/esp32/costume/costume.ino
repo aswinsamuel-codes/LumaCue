@@ -1,4 +1,4 @@
-// LumaCue costume — ESP32 + WS2812B strip, ESP-NOW radio.
+// LumaCue costume — ESP32 + WS2812B strips, Wi-Fi router (UDP) or ESP-NOW radio.
 // Powered by Aswin Samuel.
 //
 // UNTESTED ON HARDWARE: written before the ESP32 boards arrived
@@ -7,9 +7,15 @@
 // simulator apply as they are. Only the radio (ESP-NOW instead of NRF24) and
 // the board differ.
 //
-// The base station only starts the show and sends time beacons; if the radio
-// drops, the show keeps playing on the local clock. A costume that powers up
-// mid-show joins from the next beacon.
+// Two ways to receive the show commands (LINK_MODE below, set by LumaCue's download):
+//   LINK_WIFI   the costume joins the show's Wi-Fi router and LumaCue (desktop app)
+//               sends ARM / START / time beacons / BLACKOUT straight to it by UDP.
+//               No base station. The costume says hello every second so Show Mode
+//               lists it as online.
+//   LINK_ESPNOW an ESP32 base station on the laptop's USB broadcasts them (no router).
+// Either way the link only starts the show and sends time beacons; if it drops,
+// the show keeps playing on the local clock. A costume that powers up mid-show
+// joins from the next beacon.
 //
 // Serial Monitor at 115200 shows START / late join, the clock error at every
 // beacon (drift measurement), dropped packets and link loss.
@@ -22,6 +28,19 @@
 #include <FastLED.h>
 #include "lumacue_protocol.h"
 
+// ---- Link (written by LumaCue's firmware download) ----
+#define LINK_ESPNOW 1
+#define LINK_WIFI   2
+// LINK begin
+#define LINK_MODE LINK_WIFI
+const char* const WIFI_SSID     = "LumaCue";  // the show's Wi-Fi router
+const char* const WIFI_PASSWORD = "";
+const uint8_t     DANCER_ID     = 1;          // shown in Show Mode
+// LINK end
+#if LINK_MODE == LINK_WIFI
+  #include <AsyncUDP.h>
+#endif
+
 #define MODE_5MM   1
 #define MODE_STRIP 2
 #define OUTPUT_MODE MODE_STRIP  // the ESP32 costume drives a WS2812B strip
@@ -32,7 +51,7 @@
 // ---- Settings (SHOW_ID and SHOW_LENGTH_MS must match the base station) ----
 const uint8_t  SHOW_ID           = 1;
 const uint32_t SHOW_LENGTH_MS    = 30000;
-const uint8_t  RADIO_LATENCY_MS  = 1;     // air time + processing, estimate
+const uint8_t  RADIO_LATENCY_MS  = LINK_MODE == LINK_WIFI ? 3 : 1;  // air time + processing, estimate (router hop on Wi-Fi)
 const uint16_t SNAP_MS           = 20;    // clock error above this: jump; below: ease in
 const uint16_t LINK_LOST_MS      = 2000;  // no packets for this long while running = link lost
 
@@ -237,10 +256,93 @@ bool dequeue(Packet& p) {
   return got;
 }
 
+#if LINK_MODE == LINK_ESPNOW
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 void onRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) { (void)info; enqueue(data, len); }
 #else
 void onRecv(const uint8_t* mac, const uint8_t* data, int len) { (void)mac; enqueue(data, len); }
+#endif
+#endif
+
+#if LINK_MODE == LINK_WIFI
+// ---- Wi-Fi router link: UDP from LumaCue, hello back every second ----
+AsyncUDP  udp;
+IPAddress appIp;            // LumaCue's address, learned from its first packet
+bool      haveAppIp = false;
+uint32_t  lastHelloMs = 0;
+bool      wifiUp = false;
+
+void startWifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // no modem sleep: packets arrive at once, not at the router's next DTIM beacon
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print(F("Wi-Fi: joining \"")); Serial.print(WIFI_SSID); Serial.println(F("\""));
+  if (udp.listen(LUMACUE_COSTUME_PORT)) {
+    udp.onPacket([](AsyncUDPPacket& pkt) {
+      // Runs in the network task: only queue it (and remember who sent it).
+      if (pkt.length() != sizeof(Packet)) return;
+      portENTER_CRITICAL(&qMux);
+      appIp = pkt.remoteIP();
+      haveAppIp = true;
+      portEXIT_CRITICAL(&qMux);
+      enqueue(pkt.data(), pkt.length());
+    });
+  } else {
+    Serial.println(F("ERROR: UDP listen failed"));
+  }
+}
+
+// Called from commsTask (with stateLock held): Wi-Fi status and the hello.
+void serviceWifi() {
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up != wifiUp) {
+    wifiUp = up;
+    if (up) { Serial.print(F("Wi-Fi connected, IP ")); Serial.print(WiFi.localIP()); Serial.print(F(" RSSI ")); Serial.println(WiFi.RSSI()); }
+    else Serial.println(F("Wi-Fi lost - reconnecting; the show keeps playing on the local clock"));
+  }
+  if (!up || millis() - lastHelloMs < 1000) return;
+  lastHelloMs = millis();
+  Hello h;
+  h.magic   = LUMACUE_MAGIC;
+  h.version = LUMACUE_PROTO_VERSION;
+  h.type    = LUMACUE_PKT_HELLO;
+  h.showId  = SHOW_ID;
+  h.dancer  = DANCER_ID;
+  h.state   = (uint8_t)state;
+  h.runId   = runId;
+  h.rssi    = (int8_t)WiFi.RSSI();
+  h.showMs  = state == ST_RUNNING ? millis() - showStartMillis : 0;
+  portENTER_CRITICAL(&qMux);
+  bool known = haveAppIp;
+  IPAddress to = appIp;
+  portEXIT_CRITICAL(&qMux);
+  // Broadcast until LumaCue has talked to us, then straight to it.
+  if (known) udp.writeTo((const uint8_t*)&h, sizeof(h), to, LUMACUE_APP_PORT);
+  else udp.broadcastTo((uint8_t*)&h, sizeof(h), LUMACUE_APP_PORT);
+}
+
+// Through a router some packets arrive a few to tens of ms late, never early.
+// So the least-delayed of the last few beacons is the best clock reading: each
+// START/BEACON is passed on as if it had arrived with that lowest delay. The
+// same correctClock() as the bench then eases or snaps the clock.
+const uint8_t LAG_WINDOW = 8;  // ~2 s of beacons
+int32_t lagSamples[LAG_WINDOW];
+uint8_t lagCount = 0, lagNext = 0, lagRun = 0;
+
+void smoothArrival(Packet& p) {
+  int32_t lag = (int32_t)(millis() - p.showMs);  // this board's millis minus LumaCue's show clock
+  int32_t best = lag;
+  for (uint8_t i = 0; i < lagCount; i++) if (lagSamples[i] < best) best = lagSamples[i];
+  // New run, or LumaCue's clock jumped (start from a point, big music sync): start over.
+  if (p.type == PKT_START || p.runId != lagRun || (lagCount && (lag - best > 200 || best - lag > 200))) {
+    lagCount = 0; lagNext = 0; lagRun = p.runId; best = lag;
+  }
+  lagSamples[lagNext] = lag;
+  lagNext = (lagNext + 1) % LAG_WINDOW;
+  if (lagCount < LAG_WINDOW) lagCount++;
+  p.showMs = millis() - best;
+}
 #endif
 
 // ---- Show logic (same as test_costume.ino) ----
@@ -310,7 +412,8 @@ void onPacket(const Packet& p) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println(F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
+  Serial.println(LINK_MODE == LINK_WIFI ? F("LumaCue costume (ESP32, Wi-Fi router) - Powered by Aswin Samuel")
+                                        : F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
 
   buildZoneTable();
   ADD_LED_STRIPS();
@@ -319,6 +422,12 @@ void setup() {
   memset(pixels, 0, sizeof(pixels));
   output();
 
+#if LINK_MODE == LINK_WIFI
+  startWifi();
+  Serial.print(F("Dancer ")); Serial.print(DANCER_ID);
+  Serial.print(F(", listening on UDP ")); Serial.print(LUMACUE_COSTUME_PORT);
+  Serial.print(F(". MAC ")); Serial.println(WiFi.macAddress());
+#else
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   esp_wifi_set_channel(LUMACUE_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
@@ -332,9 +441,10 @@ void setup() {
     }
   }
   esp_now_register_recv_cb(onRecv);
-  printSegments();
   Serial.print(F("Radio OK (ESP-NOW, channel ")); Serial.print(LUMACUE_WIFI_CHANNEL);
   Serial.print(F("). MAC ")); Serial.println(WiFi.macAddress());
+#endif
+  printSegments();
   startTasks();
 }
 
@@ -363,7 +473,15 @@ void commsTask(void*) {
   for (;;) {
     Packet p;
     xSemaphoreTake(stateLock, portMAX_DELAY);
-    while (dequeue(p)) onPacket(p);
+    while (dequeue(p)) {
+#if LINK_MODE == LINK_WIFI
+      if ((p.type == PKT_START || p.type == PKT_BEACON) && p.magic == LUMACUE_MAGIC) smoothArrival(p);
+#endif
+      onPacket(p);
+    }
+#if LINK_MODE == LINK_WIFI
+    serviceWifi();
+#endif
     if (state == ST_RUNNING) {
       if (millis() - showStartMillis >= SHOW_LENGTH_MS) {
         state = ST_DONE;

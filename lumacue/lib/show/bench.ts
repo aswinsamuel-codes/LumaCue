@@ -475,6 +475,7 @@ export interface BenchHardware {
   brightnessPct: number
   shapes?: ZoneShape[]     // where each zone sits on the body: preset or drawn lines (PIX_POS for the canvas effects)
   pins?: (number | undefined)[]  // ESP32: GPIO data pin of each zone
+  link?: { mode: 'wifi' | 'espnow'; ssid?: string }  // ESP32 link (the Wi-Fi password is left out: it isn't stored)
 }
 
 /**
@@ -487,7 +488,9 @@ export function benchFingerprint(project: ShowProject, zoneIds: string[], dancer
   const { cues } = compileBenchCues(project, zoneIds, dancer, hw?.output, b)
   const board = hw?.board && hw.board !== 'nano' ? `${hw.board}:` : ''
   const sizes = hw ? benchZoneLeds(hw.zoneLeds, b) : []
-  const pins = b === 'esp32' && hw ? `pins:${segmentPins(hw.pins ?? [], sizes.length).join(',')}|` : ''
+  const pins = b === 'esp32' && hw
+    ? `pins:${segmentPins(hw.pins ?? [], sizes.length).join(',')}|` + (hw.link?.mode === 'wifi' ? `wifi:${hw.link.ssid ?? ''}|` : '')
+    : ''
   const settings = !hw ? '' : board + (hw.output === '5mm' ? '5mm|' : `strip:${sizes.join(',')}:${Math.round(hw.brightnessPct)}|${pins}`)
     // Body positions only matter to the costume when it plays a canvas effect.
     + (hw.shapes?.length && cues.some((c) => FX_CANVAS[c.fx]) ? `pos:${Array.from(benchPositions(hw.output, hw.shapes, b)).join(',')}|` : '')
