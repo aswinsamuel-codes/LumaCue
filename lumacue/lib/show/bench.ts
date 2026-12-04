@@ -15,6 +15,7 @@ import { buildLayout } from '@/lib/show/body'
 import { sampleZone } from '@/lib/show/body'
 import type { ZoneShape } from '@/lib/show/body'
 import { bandLevel, blend, canvasCoord, toCanvas } from '@/lib/show/canvas'
+import { segmentPins } from '@/lib/show/esp32-pins'
 import type { CanvasEffect } from '@/lib/show/canvas'
 
 export type BenchFx = 'FX_OFF' | 'FX_SOLID' | 'FX_FLASH' | 'FX_CHASE' | 'FX_RISE' | 'FX_SWEEP' | 'FX_RIPPLE'
@@ -52,8 +53,26 @@ export const CUE_BUDGET = 1100
 /** Time steps tried for effects built from a series of solid colours, finest first. */
 const STEPS_MS = [250, 500, 1000]
 
-const ZONE_BITS = [1, 2, 4]
+/** Which controller the sketches are for. ESP32 drives WS2812B strips (one or more GPIO pins) over ESP-NOW. */
+export type Board = 'nano' | 'esp32'
+
+/**
+ * What each controller can hold. ESP32 (5 Dec 2026, core 3.3.12): the costume
+ * sketch without its show is ~941 KB of the 1,280 KB app partition, and a cue is
+ * 16 bytes, so ~20,000 cues fit; kept well below. Pixels: 1,500 WS2812B take
+ * ~45 ms to send on one pin, so the 100 fps frame rate needs them spread over pins.
+ */
+export const BOARD_LIMITS: Record<Board, { maxZones: number; maxPixels: number; cueBudget: number }> = {
+  nano: { maxZones: 3, maxPixels: 250, cueBudget: CUE_BUDGET },
+  esp32: { maxZones: 16, maxPixels: 1500, cueBudget: 15000 },
+}
+
+const bit = (i: number) => 1 << i
 export const ZALL = 7
+/** Zone mask with every zone of an n-zone costume set (ZALL in the sketch). */
+export const allZonesMask = (n: number) => (n >= 31 ? 0x7fffffff : (1 << n) - 1)
+/** Zone names in the sketches: ZA, ZB, ZC … ZP. */
+export const ZONE_NAMES = Array.from({ length: 16 }, (_, i) => `Z${String.fromCharCode(65 + i)}`)
 
 function hsv(h: number): [number, number, number] {
   const i = Math.floor(h * 6), f = h * 6 - i
@@ -69,34 +88,39 @@ const lerp = (a: number, b: number, u: number) => Math.round(a + (b - a) * u)
  * Effects the firmware lacks are rebuilt from the ones it has where that looks
  * close (fade, wipe, rainbow as steps of solid colour), otherwise approximated.
  */
-export function compileBenchCues(project: ShowProject, zoneIds: string[], dancer: number, output: BenchOutput = 'strip'): BenchCompileResult {
+export function compileBenchCues(project: ShowProject, zoneIds: string[], dancer: number, output: BenchOutput = 'strip', board: Board = 'nano'): BenchCompileResult {
+  const { cueBudget } = BOARD_LIMITS[board]
   // Use the finest colour steps that still fit in flash.
-  let result = compileWithStep(project, zoneIds, dancer, STEPS_MS[0], output)
+  let result = compileWithStep(project, zoneIds, dancer, STEPS_MS[0], output, board)
   for (const step of STEPS_MS.slice(1)) {
-    if (result.cues.length <= CUE_BUDGET) break
-    result = compileWithStep(project, zoneIds, dancer, step, output)
+    if (result.cues.length <= cueBudget) break
+    result = compileWithStep(project, zoneIds, dancer, step, output, board)
   }
-  if (result.cues.length > CUE_BUDGET) result.notes.push(`${result.cues.length} cues may not fit in the Nano's flash (about ${CUE_BUDGET} do). Shorten fades/rainbows or split the show.`)
+  if (result.cues.length > cueBudget) result.notes.push(`${result.cues.length} cues may not fit in the ${board === 'esp32' ? 'ESP32' : 'Nano'}'s flash (about ${cueBudget} do). Shorten fades/rainbows or split the show.`)
   return result
 }
 
-function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number, stepMs: number, output: BenchOutput): BenchCompileResult {
+function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number, stepMs: number, output: BenchOutput, board: Board): BenchCompileResult {
   const notes = new Set<string>()
   const cues: BenchCue[] = []
+  const { maxZones } = BOARD_LIMITS[board]
+  const ZONE_BITS = Array.from({ length: maxZones }, (_, i) => bit(i))
 
   const clips = project.clips
     .filter((c) => c.track === ALL_DANCERS || c.track === dancer)
     // Same layering as the simulation: all-costume clips first, the dancer's own on top.
     .sort((a, b) => (a.track === ALL_DANCERS ? 0 : 1) - (b.track === ALL_DANCERS ? 0 : 1) || a.startMs - b.startMs)
 
-  if (zoneIds.length > 3) notes.add(`Only the first 3 costume zones exist on the bench; ${zoneIds.slice(3).join(', ')} are not exported.`)
+  if (zoneIds.length > maxZones) notes.add(board === 'nano'
+    ? `Only the first 3 costume zones exist on the bench; ${zoneIds.slice(3).join(', ')} are not exported.`
+    : `The ESP32 firmware drives up to ${maxZones} segments; ${zoneIds.slice(maxZones).join(', ')} are not exported.`)
 
   for (const c of clips) {
-    // Zones this clip lights, as bench zone indexes (0–2).
+    // Zones this clip lights, as firmware zone indexes (0 … maxZones − 1).
     const targets = c.zones.length ? c.zones : zoneIds
-    let idx = [...new Set(targets.map((id) => zoneIds.indexOf(id)).filter((i) => i >= 0 && i < 3))].sort()
+    let idx = [...new Set(targets.map((id) => zoneIds.indexOf(id)).filter((i) => i >= 0 && i < maxZones))].sort((a, b) => a - b)
     if (!idx.length && zoneIds.length) {
-      notes.add(`A ${c.effect} clip at ${(c.startMs / 1000).toFixed(1)} s only targets zones the bench doesn't have, so it was skipped.`)
+      notes.add(`A ${c.effect} clip at ${(c.startMs / 1000).toFixed(1)} s only targets zones the ${board === 'esp32' ? 'ESP32 costume' : 'bench'} doesn't have, so it was skipped.`)
       continue
     }
     if (!idx.length) idx = [0, 1, 2] // no zones set up yet: the whole bench costume
@@ -187,7 +211,7 @@ function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number
   for (const s of project.sections ?? []) {
     const end = Math.min(Math.round(s.endMs), Math.round(project.lengthMs))
     const start = Math.round(s.startMs)
-    const mask = s.darkZones.map((id) => zoneIds.indexOf(id)).filter((i) => i >= 0 && i < 3).reduce((m, i) => m | ZONE_BITS[i], 0)
+    const mask = s.darkZones.map((id) => zoneIds.indexOf(id)).filter((i) => i >= 0 && i < maxZones).reduce((m, i) => m | ZONE_BITS[i], 0)
     if (!mask || end <= start) continue
     for (let t = start; t < end; t += MAX_DURATION) {
       cues.push({ startMs: t, durationMs: Math.min(end - t, MAX_DURATION), zoneMask: mask, fx: 'FX_OFF', r: 0, g: 0, b: 0, param: 0, source: 'all', effect: 'blackout', section: s.name })
@@ -201,39 +225,43 @@ export const DEFAULT_ZONE_LEDS = [20, 20, 20]
 export const MAX_STRIP_PIXELS = 250
 
 /**
- * LEDs in the strip build's zones A–C from Costume Setup's zone sizes: the
- * first 3 zones, missing ones 0, scaled down if the total is over 250
- * (the firmware counts pixels in a byte).
+ * LEDs per zone in the strip build, from Costume Setup's zone sizes.
+ * Nano: the first 3 zones (missing ones 0), scaled down if the total is over
+ * 250 (the bench firmware counts pixels in a byte). ESP32: up to 16 zones,
+ * scaled down if the total is over its pixel limit.
  */
-export function benchZoneLeds(zoneLeds: number[]): [number, number, number] {
-  const z = [0, 1, 2].map((i) => Math.max(0, Math.round(zoneLeds[i] ?? 0)))
-  if (z[0] + z[1] + z[2] === 0) return [20, 20, 20]
-  const total = z[0] + z[1] + z[2]
-  if (total <= MAX_STRIP_PIXELS) return z as [number, number, number]
-  const k = MAX_STRIP_PIXELS / total
-  return z.map((v) => Math.floor(v * k)) as [number, number, number]
+export function benchZoneLeds(zoneLeds: number[], board: Board = 'nano'): number[] {
+  const { maxZones, maxPixels } = BOARD_LIMITS[board]
+  const n = board === 'nano' ? 3 : Math.max(1, Math.min(maxZones, zoneLeds.length))
+  const z = Array.from({ length: n }, (_, i) => Math.max(0, Math.round(zoneLeds[i] ?? 0)))
+  const total = z.reduce((a, b) => a + b, 0)
+  if (total === 0) return board === 'nano' ? [20, 20, 20] : z.map(() => 20)
+  if (total <= maxPixels) return z
+  const k = maxPixels / total
+  return z.map((v) => Math.floor(v * k))
 }
 
-export function benchPixelCount(output: BenchOutput, zoneLeds = DEFAULT_ZONE_LEDS) {
+export function benchPixelCount(output: BenchOutput, zoneLeds = DEFAULT_ZONE_LEDS, board: Board = 'nano') {
   if (output === '5mm') return 3
-  const [a, b, c] = benchZoneLeds(zoneLeds)
-  return a + b + c
+  return benchZoneLeds(zoneLeds, board).reduce((a, b) => a + b, 0)
 }
 
-export function benchZoneOf(i: number, output: BenchOutput, zoneLeds = DEFAULT_ZONE_LEDS) {
+export function benchZoneOf(i: number, output: BenchOutput, zoneLeds = DEFAULT_ZONE_LEDS, board: Board = 'nano') {
   if (output === '5mm') return i
-  const [a, b] = benchZoneLeds(zoneLeds)
-  return i < a ? 0 : i < a + b ? 1 : 2
+  const sizes = benchZoneLeds(zoneLeds, board)
+  let end = 0
+  for (let z = 0; z < sizes.length; z++) { end += sizes[z]; if (i < end) return z }
+  return sizes.length - 1
 }
 
 const zoneMapCache = new Map<string, Uint8Array>()
 const ZONE_MAP_CACHE_MAX = 32
 /** Zone of every pixel for one strip layout, computed once (renderBench runs thousands of times in a preflight). */
-function zoneMap(output: BenchOutput, zoneLeds: number[]) {
-  const key = output === '5mm' ? '5mm' : benchZoneLeds(zoneLeds).join(',')
+function zoneMap(output: BenchOutput, zoneLeds: number[], board: Board) {
+  const key = output === '5mm' ? '5mm' : `${board}:${benchZoneLeds(zoneLeds, board).join(',')}`
   let m = zoneMapCache.get(key)
   if (!m) {
-    m = Uint8Array.from({ length: benchPixelCount(output, zoneLeds) }, (_, i) => benchZoneOf(i, output, zoneLeds))
+    m = Uint8Array.from({ length: benchPixelCount(output, zoneLeds, board) }, (_, i) => benchZoneOf(i, output, zoneLeds, board))
     if (zoneMapCache.size >= ZONE_MAP_CACHE_MAX) zoneMapCache.clear() // layouts edited over a long session
     zoneMapCache.set(key, m)
   }
@@ -250,7 +278,16 @@ const DEFAULT_SHAPES: ZoneShape[] = [{ leds: 20, placement: 'arms' }, { leds: 20
  * LumaCue writes into the sketch. Strip: each LED along its zone's path, as in
  * the digital twin. 5 mm: one LED per zone, at the middle of that zone's path.
  */
-export function benchPositions(output: BenchOutput, zones: BenchZone[] = []): Uint8Array {
+export function benchPositions(output: BenchOutput, zones: BenchZone[] = [], board: Board = 'nano'): Uint8Array {
+  if (board === 'esp32' && output === 'strip' && zones.length) {
+    const shapes = zones.slice(0, BOARD_LIMITS.esp32.maxZones)
+    const sizes = benchZoneLeds(shapes.map((z) => z.leds), board)
+    const layout = buildLayout(shapes.map((shape, i) => ({ id: String(i), ...shape, leds: sizes[i] })))
+    const out = new Uint8Array(sizes.reduce((a, b) => a + b, 0) * 2)
+    let i = 0
+    for (const z of layout.zones) for (const p of z.points) { const [x, y] = toCanvas(p); out[i * 2] = x; out[i * 2 + 1] = y; i++ }
+    return out
+  }
   const shapes = [0, 1, 2].map((i) => zones[i] ?? DEFAULT_SHAPES[i])
   if (output === '5mm') {
     const out = new Uint8Array(6)
@@ -275,8 +312,8 @@ export function benchPositions(output: BenchOutput, zones: BenchZone[] = []): Ui
  * `out` (pixels × 3). zoneLeds = the strip's zone sizes, as in the firmware;
  * pos = benchPositions() (PIX_POS), needed for the canvas effects.
  */
-export function renderBench(cues: BenchCue[], t: number, output: BenchOutput, out: Uint8Array, zoneLeds = DEFAULT_ZONE_LEDS, pos?: Uint8Array) {
-  const zoneOf = zoneMap(output, zoneLeds)
+export function renderBench(cues: BenchCue[], t: number, output: BenchOutput, out: Uint8Array, zoneLeds = DEFAULT_ZONE_LEDS, pos?: Uint8Array, board: Board = 'nano') {
+  const zoneOf = zoneMap(output, zoneLeds, board)
   const n = zoneOf.length
   out.fill(0)
   const inMask = (i: number, mask: number) => (mask & (1 << zoneOf[i])) !== 0
@@ -327,9 +364,9 @@ export function benchVisibleColor(r: number, g: number, b: number, output: Bench
 }
 
 /** Parses a SHOW[] cue table (as exported, or as written in the sketch) back into cues. */
-export function parseCueTable(text: string): Omit<BenchCue, 'source' | 'effect'>[] {
+export function parseCueTable(text: string, zoneCount = 3): Omit<BenchCue, 'source' | 'effect'>[] {
   const body = /const Cue SHOW\[\] PROGMEM = \{([\s\S]*?)\n\};/.exec(text)?.[1] ?? ''
-  const masks: Record<string, number> = { ZA: 1, ZB: 2, ZC: 4, ZALL: 7 }
+  const masks: Record<string, number> = { ...Object.fromEntries(ZONE_NAMES.map((n, i) => [n, bit(i)])), ZALL: allZonesMask(zoneCount) }
   const out: Omit<BenchCue, 'source' | 'effect'>[] = []
   const row = /\{\s*(\d+),\s*(\d+),\s*([A-Z| ]+),\s*(FX_\w+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}/g
   for (const line of body.split('\n')) {
@@ -376,16 +413,17 @@ export function benchFidelity(
   output: BenchOutput = 'strip',
   zoneLeds = DEFAULT_ZONE_LEDS,
   pos?: Uint8Array,
+  board: Board = 'nano',
 ): FidelityReport {
-  const { cues } = compileBenchCues(project, zoneIds, dancer, output)
-  const sizes = benchZoneLeds(zoneLeds)
-  const px = new Uint8Array(benchPixelCount(output, zoneLeds) * 3)
-  const zones = Math.min(3, Math.max(1, zoneIds.length))
+  const { cues } = compileBenchCues(project, zoneIds, dancer, output, board)
+  const sizes = benchZoneLeds(zoneLeds, board)
+  const px = new Uint8Array(benchPixelCount(output, zoneLeds, board) * 3)
+  const zones = Math.min(board === 'nano' ? 3 : sizes.length, Math.max(1, zoneIds.length))
   let good = 0, total = 0, lit = 0, lost = 0
   const perClip = new Map<Clip, { bad: number; n: number }>()
 
   for (let t = stepMs / 2; t < project.lengthMs; t += stepMs) {
-    renderBench(cues, t, output, px, zoneLeds, pos)
+    renderBench(cues, t, output, px, zoneLeds, pos, board)
     const editor = renderZones(t)
     let badHere = 0
     for (let z = 0; z < zones; z++) {
@@ -436,6 +474,7 @@ export interface BenchHardware {
   zoneLeds: number[]
   brightnessPct: number
   shapes?: ZoneShape[]     // where each zone sits on the body: preset or drawn lines (PIX_POS for the canvas effects)
+  pins?: (number | undefined)[]  // ESP32: GPIO data pin of each zone
 }
 
 /**
@@ -444,11 +483,14 @@ export interface BenchHardware {
  * changes after a download, the costume needs a re-flash.
  */
 export function benchFingerprint(project: ShowProject, zoneIds: string[], dancer: number, hw?: BenchHardware) {
-  const { cues } = compileBenchCues(project, zoneIds, dancer, hw?.output)
+  const b: Board = hw?.board === 'esp32' ? 'esp32' : 'nano'
+  const { cues } = compileBenchCues(project, zoneIds, dancer, hw?.output, b)
   const board = hw?.board && hw.board !== 'nano' ? `${hw.board}:` : ''
-  const settings = !hw ? '' : board + (hw.output === '5mm' ? '5mm|' : `strip:${benchZoneLeds(hw.zoneLeds).join(',')}:${Math.round(hw.brightnessPct)}|`)
+  const sizes = hw ? benchZoneLeds(hw.zoneLeds, b) : []
+  const pins = b === 'esp32' && hw ? `pins:${segmentPins(hw.pins ?? [], sizes.length).join(',')}|` : ''
+  const settings = !hw ? '' : board + (hw.output === '5mm' ? '5mm|' : `strip:${sizes.join(',')}:${Math.round(hw.brightnessPct)}|${pins}`)
     // Body positions only matter to the costume when it plays a canvas effect.
-    + (hw.shapes?.length && cues.some((c) => FX_CANVAS[c.fx]) ? `pos:${Array.from(benchPositions(hw.output, hw.shapes)).join(',')}|` : '')
+    + (hw.shapes?.length && cues.some((c) => FX_CANVAS[c.fx]) ? `pos:${Array.from(benchPositions(hw.output, hw.shapes, b)).join(',')}|` : '')
   const text = `${settings}${Math.round(project.lengthMs)}|` + cues.map((c) => `${c.startMs},${c.durationMs},${c.zoneMask},${c.fx},${c.r},${c.g},${c.b},${c.param}`).join(';')
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)

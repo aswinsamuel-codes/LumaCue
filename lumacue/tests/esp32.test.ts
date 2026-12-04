@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildFirmware, buildFirmwareForAll } from '@/lib/show/firmware-bundle'
-import { compileBenchCues, parseCueTable } from '@/lib/show/bench'
+import { benchFingerprint, compileBenchCues, parseCueTable } from '@/lib/show/bench'
+import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { clip, FIRMWARE_DIR, project, readFirmware, tableOf, ZONE_IDS } from './helpers/fixtures'
 
 const ESP32_DIR = path.resolve(FIRMWARE_DIR, '..', 'esp32')
@@ -29,15 +30,15 @@ describe('ESP32 firmware shares the bench rules (so the preview and simulator ap
   const benchBase = bench('base_station/base_station.ino')
   const espBase = readEsp('base/base.ino')
 
-  it('renders cues with identical code', () => {
-    for (const sig of ['uint8_t zoneOf(uint8_t i) {', 'uint8_t canvasCoord(uint8_t fx, uint8_t i) {', 'void applyCue(const Cue& c, uint32_t t) {', 'void render() {']) {
-      // The bench zoneOf has a 5 mm branch; compare the strip branch only.
-      if (sig.startsWith('uint8_t zoneOf')) {
-        expect(fn(espCostume, sig)).toContain('if (i < ZONE_A_LEDS + ZONE_B_LEDS) return 1;')
-        continue
-      }
-      expect(fn(espCostume, sig)).toBe(fn(benchCostume, sig))
+  it('renders cues with the same code (ESP32 only widens the integers for >255 LEDs and 16 segments)', () => {
+    // uint8_t / uint16_t are the only difference allowed: the ESP32 counts pixels and zone bits in 16 bits.
+    const norm = (code: string) => code.replace(/\buint(8|16)_t\b/g, 'uintN_t')
+    expect(norm(fn(espCostume, 'uint8_t canvasCoord(uint8_t fx, uint16_t i) {'))).toBe(norm(fn(benchCostume, 'uint8_t canvasCoord(uint8_t fx, uint8_t i) {')))
+    for (const sig of ['void applyCue(const Cue& c, uint32_t t) {', 'void render() {']) {
+      expect(norm(fn(espCostume, sig))).toBe(norm(fn(benchCostume, sig)))
     }
+    // Zone of each pixel: a table built from ZONE_LEDS, in segment order like the bench's A, B, C.
+    expect(fn(espCostume, 'void buildZoneTable() {')).toContain('ZONE_OF[i++] = z;')
   })
 
   it('runs the same sync state machine', () => {
@@ -67,11 +68,57 @@ describe('ESP32 firmware download', () => {
     expect(files.map((f) => f.path)).toEqual(['base/base.ino', 'base/lumacue_protocol.h', 'costume/costume.ino', 'costume/lumacue_protocol.h', 'README.txt'])
     const costume = files[2].text
     expect(costume).toContain('#define OUTPUT_MODE MODE_STRIP') // 5mm request ignored
-    expect(costume).toContain('constexpr uint8_t ZONE_A_LEDS = 30, ZONE_B_LEDS = 15, ZONE_C_LEDS = 30;')
+    expect(costume).toContain('constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { 30, 15, 30 };')
+    expect(costume).toContain('constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 5, 5, 5 };')
+    expect(costume).toContain('FastLED.addLeds<WS2812B, 5, GRB>(leds(), 0, 75);')
     expect(costume).toMatch(/const uint32_t SHOW_LENGTH_MS\s*= 42000;/)
     expect(files[0].text).toMatch(/const uint32_t SHOW_LENGTH_MS\s*= 42000;/)
     expect(parseCueTable(costume)).toEqual(tableOf(compileBenchCues(p, ZONE_IDS, 0, 'strip').cues))
     expect(files[4].text).toContain('ESP32 Dev Module')
+  })
+
+  it('writes every segment with its own LED count and GPIO pin (LED suit)', () => {
+    const suit = COSTUME_TEMPLATES.find((t) => t.id === 'led-suit')!.zones
+    const ids = suit.map((z) => z.id)
+    const q = project([clip({ durationMs: 2000 }), clip({ startMs: 2000, zones: ['f', 'g'], color: '#0000FF' })], { lengthMs: 5000 })
+    const files = buildFirmware(esp32Templates(), q, ids, 0, 'strip', new Date(), {
+      zoneLeds: suit.map((z) => z.leds), brightnessPct: 40, shapes: suit, pins: suit.map((z) => z.pin), names: suit.map((z) => z.name),
+    }, 'esp32')
+    const costume = files[2].text
+    expect(costume).toContain('constexpr uint8_t  NUM_ZONES = 11;')
+    expect(costume).toContain(`constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { ${suit.map((z) => z.leds).join(', ')} };`)
+    expect(costume).toContain(`constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { ${suit.map((z) => z.pin).join(', ')} };`)
+    expect(costume).toContain('"Hat", "Body left"')
+    expect(costume).toContain(`constexpr uint16_t NUM_PIXELS = ${suit.reduce((n, z) => n + z.leds, 0)};`)
+    // One strip per pin, each starting where the previous segment ended.
+    let start = 0
+    for (const z of suit) {
+      expect(costume).toContain(`FastLED.addLeds<WS2812B, ${z.pin}, GRB>(leds(), ${start}, ${z.leds});`)
+      start += z.leds
+    }
+    // Cue masks name every segment: ZALL for the whole suit, ZF | ZG for the two gloves.
+    const table = parseCueTable(costume, 11)
+    expect(table).toEqual(tableOf(compileBenchCues(q, ids, 0, 'strip', 'esp32').cues))
+    expect(table.map((c) => c.zoneMask)).toEqual([0x7ff, (1 << 5) | (1 << 6)])
+    expect(costume).toMatch(/ZF \| ZG, FX_SOLID/)
+    // One PIX_POS entry per LED.
+    expect((/PIX_POS strip begin[\s\S]*?PIX_POS strip end/.exec(costume)![0].match(/\{\d+, \d+\}/g) ?? []).length).toBe(start)
+    expect(files[4].text).toMatch(/K {2}Shoe right +15 LEDs {2}GPIO 22/)
+  })
+
+  it('chains segments that share a pin into one strip, and refuses a pin used apart', () => {
+    const t = esp32Templates()
+    const strip = (pins: number[]) => ({ zoneLeds: [10, 20, 30], brightnessPct: 25, pins, names: ['A', 'B', 'C'] })
+    const chained = buildFirmware(t, p, ZONE_IDS, 0, 'strip', new Date(), strip([13, 13, 14]), 'esp32')[2].text
+    expect(chained).toContain('FastLED.addLeds<WS2812B, 13, GRB>(leds(), 0, 30);')
+    expect(chained).toContain('FastLED.addLeds<WS2812B, 14, GRB>(leds(), 30, 30);')
+    expect(() => buildFirmware(t, p, ZONE_IDS, 0, 'strip', new Date(), strip([13, 14, 13]), 'esp32')).toThrow(/GPIO 13 is used by segments that aren't next to each other/)
+    expect(() => buildFirmware(t, p, ZONE_IDS, 0, 'strip', new Date(), strip([13, 7, 14]), 'esp32')).toThrow(/GPIO 7 can't drive LEDs/)
+  })
+
+  it('changing a segment pin means the costume needs new firmware', () => {
+    const hw = (pins: number[]) => ({ output: 'strip' as const, board: 'esp32', zoneLeds: [20, 20, 20], brightnessPct: 25, pins })
+    expect(benchFingerprint(p, ZONE_IDS, 0, hw([5, 13, 14]))).not.toBe(benchFingerprint(p, ZONE_IDS, 0, hw([5, 13, 18])))
   })
 
   it('bundles all dancers with ESP32 folder names', () => {

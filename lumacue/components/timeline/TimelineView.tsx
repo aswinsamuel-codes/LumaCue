@@ -21,7 +21,8 @@ import { exportArduinoShow } from '@/lib/show/arduino-export'
 import { buildFirmware, buildFirmwareForAll } from '@/lib/show/firmware-bundle'
 import type { Board, FirmwareTemplates, LedOutput } from '@/lib/show/firmware-bundle'
 import { makeZip } from '@/lib/zip'
-import { benchFidelity, benchFingerprint, benchPositions, compileBenchCues, CUE_BUDGET } from '@/lib/show/bench'
+import { segmentPins } from '@/lib/show/esp32-pins'
+import { BOARD_LIMITS, benchFidelity, benchFingerprint, benchPositions, compileBenchCues } from '@/lib/show/bench'
 import type { BenchOutput } from '@/lib/show/bench'
 import { renderDancer } from '@/lib/show/render'
 import { FIVE_MM_MAX_MA, runtimeHours, scalePower, showPower } from '@/lib/show/power'
@@ -138,21 +139,21 @@ export default function TimelineView({ active }: { active: boolean }) {
   }
 
   const zoneIds = useMemo(() => zones.map((z) => z.id), [zones])
-  const arduinoCode = arduino ? exportArduinoShow(project, zoneIds, arduino.dancer, { output: arduino.output }) : ''
+  const arduinoCode = arduino ? exportArduinoShow(project, zoneIds, arduino.dancer, { output: arduino.output, board: arduino.board }) : ''
 
   // Preflight for the export dialog: will this dancer's costume look like the preview, and does it fit?
   const preflight = useMemo(() => {
     if (!arduino) return null
-    const { cues, notes } = compileBenchCues(project, zoneIds, arduino.dancer, arduino.output)
+    const { cues, notes } = compileBenchCues(project, zoneIds, arduino.dancer, arduino.output, arduino.board)
     const frame = new Float32Array(layout.total * 3)
     const fidelity = benchFidelity(project, zoneIds, arduino.dancer, (t) => {
       renderDancer(project, layout, arduino.dancer, t, frame)
-      return layout.zones.slice(0, 3).map((z) => {
+      return layout.zones.slice(0, BOARD_LIMITS[arduino.board].maxZones).map((z) => {
         let r = 0, g = 0, b = 0
         for (let i = z.start; i < z.start + z.count; i++) { r += frame[i * 3]; g += frame[i * 3 + 1]; b += frame[i * 3 + 2] }
         return [r / z.count, g / z.count, b / z.count] as [number, number, number]
       })
-    }, 100, arduino.output, zones.map((z) => z.leds), benchPositions(arduino.output, zones))
+    }, 100, arduino.output, zones.map((z) => z.leds), benchPositions(arduino.output, zones, arduino.board), arduino.board)
     return { cues: cues.length, notes, fidelity }
   }, [arduino, project, zoneIds, layout, zones])
 
@@ -169,7 +170,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       const res = await fetch(`/api/firmware?board=${arduino.board}`)
       const body = await res.json()
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
-      const strip = { zoneLeds: zones.map((z) => z.leds), brightnessPct: brightness, shapes: zones }
+      const strip = { zoneLeds: zones.map((z) => z.leds), brightnessPct: brightness, shapes: zones, pins: zones.map((z) => z.pin), names: zones.map((z) => z.name) }
       const files = all
         ? buildFirmwareForAll(body as FirmwareTemplates, project, zoneIds, arduino.output, new Date(), strip, arduino.board)
         : buildFirmware(body as FirmwareTemplates, project, zoneIds, arduino.dancer, arduino.output, new Date(), strip, arduino.board)
@@ -365,10 +366,10 @@ export default function TimelineView({ active }: { active: boolean }) {
                   onChange={(e) => { const board = e.target.value as Board; setArduino({ ...arduino, board, output: board === 'esp32' ? 'strip' : arduino.output }) }}
                   className="bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs"
                   aria-label="Controller board"
-                  title="Nano: the bench sync test (NRF24 radio). ESP32: the planned costume controller (ESP-NOW radio, WS2812B strip); not yet compiled or tested, see firmware/esp32/README.md"
+                  title="Nano: the bench sync test (NRF24 radio, 3 zones). ESP32: the costume controller (ESP-NOW radio, WS2812B strips, up to 16 segments each on its own GPIO pin from Costume setup); compiles, not yet run on hardware, see firmware/esp32/README.md"
                 >
                   <option value="nano">Nano bench (NRF24)</option>
-                  <option value="esp32">ESP32 (ESP-NOW) · not yet compiled</option>
+                  <option value="esp32">ESP32 (ESP-NOW) · not yet run on hardware</option>
                 </select>
                 <select value={arduino.output} disabled={arduino.board === 'esp32'} onChange={(e) => setArduino({ ...arduino, output: e.target.value as LedOutput })} className="bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs disabled:opacity-50" aria-label="LEDs on the costume">
                   <option value="5mm">5 mm bi-colour LEDs</option>
@@ -385,9 +386,14 @@ export default function TimelineView({ active }: { active: boolean }) {
                 ⬇ All {project.dancers} dancers
               </button>
               <p className="text-white/50 text-[11px]">
-                Both sketches, ready to upload: show, length ({formatShowTime(project.lengthMs)}) and LED type already set. Unzip, open each <code>.ino</code> in the Arduino IDE, upload.
+                Both sketches, ready to upload: show, length ({formatShowTime(project.lengthMs)}) and LED type already set{arduino.board === 'esp32' ? `, plus ${Math.min(zones.length, BOARD_LIMITS.esp32.maxZones)} segments with their LED counts and GPIO pins from Costume setup` : ''}. Unzip, open each <code>.ino</code> in the Arduino IDE, upload.
               </p>
             </div>
+            {arduino.board === 'esp32' && (
+              <p className="text-white/40 text-[11px] font-mono mb-3">
+                Segments → pins: {zones.slice(0, BOARD_LIMITS.esp32.maxZones).map((z, i) => `${z.name} ${z.leds} LEDs @ GPIO ${segmentPins(zones.map((x) => x.pin), zones.length)[i]}`).join(' · ')}
+              </p>
+            )}
             {arduino.error && <p className="text-red-400 text-[11px] font-mono mb-3">Couldn&apos;t build the sketches: {arduino.error}</p>}
 
             {preflight && (
@@ -401,8 +407,8 @@ export default function TimelineView({ active }: { active: boolean }) {
                       {Math.round(preflight.fidelity.colourLossPct)} % of lit time uses colours or dim levels these LEDs can&apos;t show
                     </span>
                   )}
-                  <span className={preflight.cues > CUE_BUDGET ? 'text-red-300' : 'text-white/50'}>
-                    {preflight.cues} cues (fits ≈ {CUE_BUDGET})
+                  <span className={preflight.cues > BOARD_LIMITS[arduino.board].cueBudget ? 'text-red-300' : 'text-white/50'}>
+                    {preflight.cues} cues (fits ≈ {BOARD_LIMITS[arduino.board].cueBudget.toLocaleString()})
                   </span>
                   {arduino.output === '5mm' ? (
                     <span className="text-white/50" title="Three bi-colour LEDs, each die about 20 mA when on. They are switched on or off, so the brightness cap doesn't apply">Power: 5 mm LEDs draw at most ~{FIVE_MM_MAX_MA} mA (on/off, no brightness cap)</span>

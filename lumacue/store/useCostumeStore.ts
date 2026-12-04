@@ -16,6 +16,7 @@ export interface CostumeZone {
   leds: number
   placement: Placement   // where the strip sits on the body (digital twin)
   paths?: StripPath[]    // drawn LED lines (front/back) when placement is 'custom'
+  pin?: number           // ESP32 GPIO data pin for this segment (written into the costume firmware)
 }
 
 interface CostumeState {

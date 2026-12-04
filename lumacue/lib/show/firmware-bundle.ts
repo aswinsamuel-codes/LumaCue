@@ -5,7 +5,9 @@
 import { exportArduinoShow } from '@/lib/show/arduino-export'
 import type { ShowProject } from '@/lib/show/model'
 import { benchPositions, benchZoneLeds } from '@/lib/show/bench'
+import type { Board } from '@/lib/show/bench'
 import type { ZoneShape } from '@/lib/show/body'
+import { checkPins, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
 
 export interface FirmwareTemplates {
   baseIno: string
@@ -16,8 +18,7 @@ export interface FirmwareTemplates {
 
 export type LedOutput = '5mm' | 'strip'
 
-/** Which controller the sketches are for. ESP32 drives a WS2812B strip over ESP-NOW. */
-export type Board = 'nano' | 'esp32'
+export type { Board }
 
 const BOARD_INFO: Record<Board, { base: string; costume: string; boardText: string; docs: string }> = {
   nano: { base: 'base_station', costume: 'test_costume', boardText: 'Board: Arduino Nano · Processor: ATmega328P (Old Bootloader)', docs: 'firmware/bench_sync_test/README.md' },
@@ -29,6 +30,7 @@ const SHOW_LENGTH = /const uint32_t SHOW_LENGTH_MS(\s*)=\s*\d+;/
 const OUTPUT_MODE = /#define OUTPUT_MODE MODE_\w+/
 const ZONE_SIZES = /constexpr uint8_t ZONE_A_LEDS = \d+, ZONE_B_LEDS = \d+, ZONE_C_LEDS = \d+;/
 const BRIGHTNESS = /const uint8_t  BRIGHTNESS     = \d+;/
+const SEGMENTS = /([ \t]*)\/\/ SEGMENTS begin\r?\n[\s\S]*?\/\/ SEGMENTS end/
 // LED positions for the canvas effects, between marker comments (kept so the sketch can be filled again).
 const PIX_POS_STRIP = /([ \t]*)\/\/ PIX_POS strip begin\r?\n[\s\S]*?\/\/ PIX_POS strip end/
 const PIX_POS_5MM = /([ \t]*)\/\/ PIX_POS 5mm begin\r?\n[\s\S]*?\/\/ PIX_POS 5mm end/
@@ -60,9 +62,42 @@ export function fillPixPos(src: string, zones: ZoneShape[]) {
 
 /** Strip settings taken from Costume Setup. */
 export interface StripSettings {
-  zoneLeds: number[]     // LEDs per zone, in strip order (first 3 are used)
+  zoneLeds: number[]     // LEDs per zone, in strip order (Nano: first 3; ESP32: up to 16)
   brightnessPct: number  // brightness cap, 5–100 %
   shapes?: ZoneShape[]   // where each zone sits on the body: preset or drawn lines (LED positions for the canvas effects)
+  pins?: (number | undefined)[]  // ESP32: GPIO data pin of each zone
+  names?: string[]       // zone names, printed by the ESP32 at boot and in the sketch comments
+}
+
+/** Text safe inside a C string literal (printable ASCII only). */
+const cString = (text: string) => text.slice(0, 40).replace(/[^\x20-\x7e]/g, '?').replace(/[\\"]/g, (c) => `\\${c}`)
+
+/**
+ * The ESP32 costume's SEGMENTS block: LED count, data pin and name of every
+ * segment, and one FastLED strip per pin. Throws if the pin plan can't be wired.
+ */
+export function segmentsBlock(indent: string, sizes: number[], rawPins: (number | undefined)[], names: string[]) {
+  const n = sizes.length
+  // Checked as set (an invalid pin is refused, not quietly replaced), then unset ones take the default pin.
+  const issues = checkPins(sizes.map((leds, i) => ({ name: names[i] ?? `Zone ${String.fromCharCode(65 + i)}`, leds, pin: rawPins[i] })))
+  const pins = segmentPins(rawPins, n)
+  const errors = issues.filter((x) => x.level === 'error')
+  if (errors.length) throw new Error(errors.map((e) => e.message).join('; '))
+  const total = sizes.reduce((a, b) => a + b, 0)
+  const runs = stripRuns(sizes, pins).filter((r) => r.count > 0)
+  const list = (xs: (string | number)[]) => xs.join(', ')
+  return [
+    `${indent}// SEGMENTS begin`,
+    `${indent}constexpr uint8_t  NUM_ZONES = ${n};`,
+    `${indent}constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { ${list(sizes)} };`,
+    `${indent}constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { ${list(pins)} };`,
+    `${indent}const char* const  ZONE_NAMES[NUM_ZONES] = { ${list(sizes.map((_, i) => `"${cString(names[i] ?? `Zone ${String.fromCharCode(65 + i)}`)}"`))} };`,
+    `${indent}constexpr uint16_t NUM_PIXELS = ${total};`,
+    `${indent}// One FastLED strip per data pin: pin, first pixel, LED count.`,
+    `${indent}#define ADD_LED_STRIPS() \\`,
+    ...runs.map((r, k) => `${indent}  FastLED.addLeds<WS2812B, ${r.pin}, GRB>(leds(), ${r.start}, ${r.count});${k < runs.length - 1 ? ' \\' : ''}`),
+    `${indent}// SEGMENTS end`,
+  ].join('\n')
 }
 
 // Always a function replacer: text like a show name may contain '$', which a
@@ -91,21 +126,30 @@ export function buildFirmware(
   const len = (src: string) => replaceOnce(src, SHOW_LENGTH, (_, ws) => `const uint32_t SHOW_LENGTH_MS${ws}= ${lengthMs};`, 'SHOW_LENGTH_MS')
 
   let costume = len(t.costumeIno)
-  const table = exportArduinoShow(project, zoneIds, dancer, { pasteInstructions: false, output })
+  const table = exportArduinoShow(project, zoneIds, dancer, { pasteInstructions: false, output, board })
   costume = replaceOnce(costume, SHOW_TABLE, () => table, 'the SHOW[] cue table')
   costume = replaceOnce(costume, OUTPUT_MODE, () => `#define OUTPUT_MODE ${output === 'strip' ? 'MODE_STRIP' : 'MODE_5MM'}`, 'OUTPUT_MODE')
-  const [a, b, c] = benchZoneLeds(strip.zoneLeds)
-  costume = replaceOnce(costume, ZONE_SIZES, () => `constexpr uint8_t ZONE_A_LEDS = ${a}, ZONE_B_LEDS = ${b}, ZONE_C_LEDS = ${c};`, 'the ZONE_x_LEDS sizes')
+  const sizes = benchZoneLeds(strip.zoneLeds, board)
+  const [a, b, c] = sizes
+  const pins = segmentPins(strip.pins ?? [], sizes.length)
+  if (board === 'esp32') {
+    costume = replaceOnce(costume, SEGMENTS, (_, indent) => segmentsBlock(indent, sizes, strip.pins ?? [], strip.names ?? []), 'the SEGMENTS block')
+  } else {
+    costume = replaceOnce(costume, ZONE_SIZES, () => `constexpr uint8_t ZONE_A_LEDS = ${a}, ZONE_B_LEDS = ${b}, ZONE_C_LEDS = ${c};`, 'the ZONE_x_LEDS sizes')
+  }
   const level = Math.max(1, Math.min(255, Math.round((Math.max(0, Math.min(100, strip.brightnessPct)) * 255) / 100)))
   costume = replaceOnce(costume, BRIGHTNESS, () => `const uint8_t  BRIGHTNESS     = ${level};`, 'BRIGHTNESS')
   const defaultShapes: ZoneShape[] = [{ leds: 20, placement: 'arms' }, { leds: 20, placement: 'chest' }, { leds: 20, placement: 'legs' }]
-  costume = fillPixPos(costume, [0, 1, 2].map((i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i]), leds: strip.zoneLeds[i] ?? 0 })))
+  costume = board === 'esp32'
+    ? replaceOnce(costume, PIX_POS_STRIP, (_, indent) => pixPosBlock(benchPositions('strip', sizes.map((leds, i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i % 3]), leds })), 'esp32'), indent, 'strip'), 'the PIX_POS strip markers')
+    : fillPixPos(costume, [0, 1, 2].map((i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i]), leds: strip.zoneLeds[i] ?? 0 })))
 
   const base = len(t.baseIno)
 
   const readme = [
     `LumaCue firmware for "${project.name}" (Dancer ${dancer + 1})`,
-    `Show length: ${(lengthMs / 1000).toFixed(1)} s · LED output: ${output === 'strip' ? `WS2812B strip (needs the FastLED library): zones A/B/C = ${a}/${b}/${c} LEDs, brightness ${level}/255` : '5 mm bi-colour LEDs'}`,
+    `Show length: ${(lengthMs / 1000).toFixed(1)} s · LED output: ${output === 'strip' ? `WS2812B strip (needs the FastLED library): ${board === 'esp32' ? `${sizes.length} segments, ${sizes.reduce((x, y) => x + y, 0)} LEDs` : `zones A/B/C = ${a}/${b}/${c} LEDs`}, brightness ${level}/255` : '5 mm bi-colour LEDs'}`,
+    ...(board === 'esp32' ? ['', 'Wiring (each data pin via ~330 ohm to the first LED\'s DIN):', ...sizes.map((n, i) => `  ${String.fromCharCode(65 + i)}  ${(strip.names?.[i] ?? `Zone ${String.fromCharCode(65 + i)}`).padEnd(22)} ${String(n).padStart(4)} LEDs  GPIO ${pins[i]}`)] : []),
     '',
     `1. Unzip, then open ${info.base}/${info.base}.ino in the Arduino IDE and upload it to the base station.`,
     `2. Open ${info.costume}/${info.costume}.ino and upload it to the costume.`,

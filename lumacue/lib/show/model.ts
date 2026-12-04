@@ -131,7 +131,7 @@ export function formatShowTime(ms: number) {
 
 /** Costume setup saved next to the show in a .lumacue.json file, so the file works on another laptop. */
 export interface SavedCostume {
-  zones: { id: string; name: string; leds: number; placement: Placement; paths?: StripPath[] }[]
+  zones: { id: string; name: string; leds: number; placement: Placement; paths?: StripPath[]; pin?: number }[]
   brightness: number
 }
 
@@ -175,7 +175,10 @@ export function parseCostume(x: unknown): SavedCostume | null {
   return {
     zones: zones.map((z) => {
       const paths = z.placement === 'custom' ? parsePaths((z as { paths?: unknown }).paths) : undefined
-      return { id: z.id, name: z.name, leds: Math.round(z.leds), placement: z.placement, ...(paths ? { paths } : {}) }
+      // ESP32 data pin: kept if it is a whole GPIO number (checked against the safe pins when exporting).
+      const pin = (z as { pin?: unknown }).pin
+      const okPin = typeof pin === 'number' && Number.isInteger(pin) && pin >= 0 && pin <= 39
+      return { id: z.id, name: z.name, leds: Math.round(z.leds), placement: z.placement, ...(paths ? { paths } : {}), ...(okPin ? { pin } : {}) }
     }),
     brightness,
   }

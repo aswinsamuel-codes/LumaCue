@@ -36,12 +36,23 @@ const uint8_t  RADIO_LATENCY_MS  = 1;     // air time + processing, estimate
 const uint16_t SNAP_MS           = 20;    // clock error above this: jump; below: ease in
 const uint16_t LINK_LOST_MS      = 2000;  // no packets for this long while running = link lost
 
-// ---- Strip ----
-const uint8_t  PIN_STRIP_DATA = 5;    // via ~330 ohm to DIN (3.3 V logic: see README about level shifting)
-// LEDs in zones A, B, C, in strip order. LumaCue's firmware download fills
-// these in from Costume Setup (first 3 zones). Total at most 250.
-constexpr uint8_t ZONE_A_LEDS = 20, ZONE_B_LEDS = 20, ZONE_C_LEDS = 20;
-constexpr uint8_t NUM_PIXELS  = ZONE_A_LEDS + ZONE_B_LEDS + ZONE_C_LEDS;  // 1 m of 60 LED/m
+// ---- Strip segments ----
+// One zone per costume segment (left leg, right glove, hat ...), in the order of
+// LumaCue's Costume Setup. LumaCue's firmware download writes this block from
+// Costume Setup: the LED count and GPIO data pin of every segment, so nothing
+// is hard-coded by hand. Segments on the same pin are one strip, chained in
+// this order. Each data pin goes via ~330 ohm to its strip's DIN (3.3 V logic:
+// see README about level shifting). Up to 16 segments.
+// SEGMENTS begin
+constexpr uint8_t  NUM_ZONES = 3;
+constexpr uint16_t ZONE_LEDS[NUM_ZONES] = { 20, 20, 20 };
+constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 5, 5, 5 };
+const char* const  ZONE_NAMES[NUM_ZONES] = { "Zone A", "Zone B", "Zone C" };
+constexpr uint16_t NUM_PIXELS = 60;  // 1 m of 60 LED/m
+// One FastLED strip per data pin: pin, first pixel, LED count.
+#define ADD_LED_STRIPS() \
+  FastLED.addLeds<WS2812B, 5, GRB>(leds(), 0, 60);
+// SEGMENTS end
 const uint8_t  BRIGHTNESS     = 64;   // 0-255 (64 = 25 %); LumaCue sets it from the brightness cap
 const uint16_t MAX_MILLIAMPS  = 1000; // FastLED scales brightness down to stay under this (power bank limit)
 // LED positions on the body (x, y 0-255) for the canvas effects, in strip
@@ -61,12 +72,15 @@ const uint8_t PIX_POS[NUM_PIXELS][2] PROGMEM = {
 
 // ---- Show data (same format as the bench costume) ----
 enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE };
-const uint8_t ZA = 1, ZB = 2, ZC = 4, ZALL = 7;
+const uint16_t ZA = 1 << 0,  ZB = 1 << 1,  ZC = 1 << 2,  ZD = 1 << 3,  ZE = 1 << 4,  ZF = 1 << 5,  ZG = 1 << 6,  ZH = 1 << 7,
+               ZI = 1 << 8,  ZJ = 1 << 9,  ZK = 1 << 10, ZL = 1 << 11, ZM = 1 << 12, ZN = 1 << 13, ZO = 1 << 14, ZP = 1 << 15;
+const uint16_t ZALL = (uint16_t)((1UL << NUM_ZONES) - 1);
+static_assert(NUM_ZONES >= 1 && NUM_ZONES <= 16, "1 to 16 segments");
 
 struct Cue {
   uint32_t startMs;
   uint16_t durationMs;
-  uint8_t  zoneMask;
+  uint16_t zoneMask;  // bit n = zone n (ZA, ZB ...)
   uint8_t  effect;
   uint8_t  r, g, b;
   uint16_t param;  // FLASH: period ms (50 % duty, from the cue's start). CHASE, RISE, SWEEP, RIPPLE: ms per lap.
@@ -101,23 +115,28 @@ uint32_t packetsDropped   = 0;
 
 struct Px { uint8_t r, g, b; };  // same layout as FastLED's CRGB
 Px pixels[NUM_PIXELS];
+CRGB* leds() { return reinterpret_cast<CRGB*>(pixels); }
+uint8_t ZONE_OF[NUM_PIXELS];  // zone of every pixel, filled by buildZoneTable()
 uint16_t lastFrameHash = 0xFFFF;
 
 // ---- Rendering (same rules as test_costume.ino; LumaCue's lib/show/bench.ts ports them) ----
-uint8_t zoneOf(uint8_t i) {
-  if (i < ZONE_A_LEDS) return 0;
-  if (i < ZONE_A_LEDS + ZONE_B_LEDS) return 1;
-  return 2;
+void buildZoneTable() {
+  uint16_t i = 0;
+  for (uint8_t z = 0; z < NUM_ZONES; z++)
+    for (uint16_t k = 0; k < ZONE_LEDS[z] && i < NUM_PIXELS; k++) ZONE_OF[i++] = z;
+  while (i < NUM_PIXELS) ZONE_OF[i++] = NUM_ZONES - 1;
 }
 
-bool inMask(uint8_t i, uint8_t mask) { return mask & (1 << zoneOf(i)); }
+uint8_t zoneOf(uint16_t i) { return ZONE_OF[i]; }
+
+bool inMask(uint16_t i, uint16_t mask) { return mask & (1 << zoneOf(i)); }
 
 // Canvas effects (RISE / SWEEP / RIPPLE): where the band is, by each LED's
 // position on the body (PIX_POS, 0-255: x left -> right, y top -> bottom).
 // Same maths as LumaCue's lib/show/canvas.ts.
 const int16_t BAND_W = 48;
 
-uint8_t canvasCoord(uint8_t fx, uint8_t i) {
+uint8_t canvasCoord(uint8_t fx, uint16_t i) {
   uint8_t x = pgm_read_byte(&PIX_POS[i][0]);
   uint8_t y = pgm_read_byte(&PIX_POS[i][1]);
   if (fx == FX_RISE) return 255 - y;
@@ -134,7 +153,7 @@ void applyCue(const Cue& c, uint32_t t) {
     // FLASH phase counts from the cue's start, like the LumaCue preview.
     bool lit = c.effect == FX_SOLID ||
                (c.effect == FX_FLASH && c.param && ((t - c.startMs) % c.param) < c.param / 2);
-    for (uint8_t i = 0; i < NUM_PIXELS; i++)
+    for (uint16_t i = 0; i < NUM_PIXELS; i++)
       if (inMask(i, c.zoneMask)) pixels[i] = lit ? col : off;
     return;
   }
@@ -143,7 +162,7 @@ void applyCue(const Cue& c, uint32_t t) {
     // A soft band crosses the costume once per lap (param ms) and blends over the pixel.
     if (!c.param) return;
     int16_t centre = -BAND_W + (int16_t)((uint32_t)((t - c.startMs) % c.param) * (255 + 2 * BAND_W) / c.param);
-    for (uint8_t i = 0; i < NUM_PIXELS; i++) {
+    for (uint16_t i = 0; i < NUM_PIXELS; i++) {
       if (!inMask(i, c.zoneMask)) continue;
       int16_t d = (int16_t)canvasCoord(c.effect, i) - centre;
       if (d < 0) d = -d;
@@ -157,13 +176,13 @@ void applyCue(const Cue& c, uint32_t t) {
   }
 
   // FX_CHASE: a short lit segment runs over the cue's pixels once per lap.
-  uint8_t count = 0;
-  for (uint8_t i = 0; i < NUM_PIXELS; i++) if (inMask(i, c.zoneMask)) count++;
+  uint16_t count = 0;
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) if (inMask(i, c.zoneMask)) count++;
   if (!count || !c.param) return;
-  uint8_t head = (uint32_t)((t - c.startMs) % c.param) * count / c.param;
-  uint8_t tail = count >= 10 ? count / 10 : 1;
-  uint8_t k = 0;
-  for (uint8_t i = 0; i < NUM_PIXELS; i++) {
+  uint16_t head = (uint32_t)((t - c.startMs) % c.param) * count / c.param;
+  uint16_t tail = count >= 10 ? count / 10 : 1;
+  uint16_t k = 0;
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) {
     if (!inMask(i, c.zoneMask)) continue;
     pixels[i] = ((head + count - k) % count) < tail ? col : off;
     k++;
@@ -181,7 +200,7 @@ void render() {
       if (t >= c.startMs && t < c.startMs + c.durationMs) applyCue(c, t);
     }
   } else if (state == ST_ARMED && millis() < armBlinkUntil && (millis() / 100) % 2) {
-    for (uint8_t i = 0; i < NUM_PIXELS; i++)
+    for (uint16_t i = 0; i < NUM_PIXELS; i++)
       if (zoneOf(i) == 0) pixels[i] = { 255, 160, 0 };  // zone A blinks yellow = armed
   }
 }
@@ -293,7 +312,8 @@ void setup() {
   Serial.begin(115200);
   Serial.println(F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
 
-  FastLED.addLeds<WS2812B, PIN_STRIP_DATA, GRB>(reinterpret_cast<CRGB*>(pixels), NUM_PIXELS);
+  buildZoneTable();
+  ADD_LED_STRIPS();
   FastLED.setBrightness(BRIGHTNESS);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MILLIAMPS);
   memset(pixels, 0, sizeof(pixels));
@@ -306,15 +326,28 @@ void setup() {
     Serial.println(F("ERROR: ESP-NOW failed to start"));
     while (true) {  // zone A blinks red fast
       memset(pixels, 0, sizeof(pixels));
-      if ((millis() / 100) % 2) for (uint8_t i = 0; i < NUM_PIXELS; i++) if (zoneOf(i) == 0) pixels[i] = { 255, 0, 0 };
+      if ((millis() / 100) % 2) for (uint16_t i = 0; i < NUM_PIXELS; i++) if (zoneOf(i) == 0) pixels[i] = { 255, 0, 0 };
       output();
       delay(10);
     }
   }
   esp_now_register_recv_cb(onRecv);
+  printSegments();
   Serial.print(F("Radio OK (ESP-NOW, channel ")); Serial.print(LUMACUE_WIFI_CHANNEL);
   Serial.print(F("). MAC ")); Serial.println(WiFi.macAddress());
   startTasks();
+}
+
+// Wiring check at boot: which segment is on which pin.
+void printSegments() {
+  Serial.print(NUM_ZONES); Serial.print(F(" segments, ")); Serial.print(NUM_PIXELS); Serial.println(F(" LEDs:"));
+  uint16_t first = 0;
+  for (uint8_t z = 0; z < NUM_ZONES; z++) {
+    Serial.print(F("  ")); Serial.print((char)('A' + z)); Serial.print(F(" ")); Serial.print(ZONE_NAMES[z]);
+    Serial.print(F(": ")); Serial.print(ZONE_LEDS[z]); Serial.print(F(" LEDs on GPIO ")); Serial.print(ZONE_PINS[z]);
+    Serial.print(F(" (pixels ")); Serial.print(first); Serial.print(F("-")); Serial.print(first + ZONE_LEDS[z] - 1); Serial.println(F(")"));
+    first += ZONE_LEDS[z];
+  }
 }
 
 // ---- Dual core: radio and show logic on core 0, LED rendering on core 1 ----
