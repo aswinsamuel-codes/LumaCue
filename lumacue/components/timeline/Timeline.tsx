@@ -35,6 +35,8 @@ interface Props {
   peaksMs: number
   audioName: string | null
   onSeek: (ms: number) => void
+  /** Open a dancer's costume setup (their LED counts and pins). */
+  onDancerSetup?: (dancer: number) => void
 }
 
 function tickStep(pxPerSec: number) {
@@ -68,7 +70,7 @@ function waveformPath(peaks: Float32Array, points: number) {
   return { d: `M0,50 L${top.join(' L')} L${bottom.join(' L')} Z`, n }
 }
 
-export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek }: Props) {
+export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek, onDancerSetup }: Props) {
   const { project, selectedClipId, selectedTrack, selectClip, selectTrack, addClip, updateClip, checkpoint } = useShowStore()
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; mode: 'move' | 'l' | 'r'; x: number; y: number; startMs: number; durationMs: number; trackIdx: number; moved: boolean } | null>(null)
@@ -205,13 +207,27 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
           const selected = track === selectedTrack
           return (
             <div key={track} className={`flex border-b border-white/5 ${track === ALL_DANCERS ? 'bg-purple-500/[0.04]' : ''}`} style={{ height: ROW_H }}>
-              <button
-                onClick={() => { selectTrack(track); selectClip(null) }}
-                className={`sticky left-0 z-10 shrink-0 text-left px-2 text-[11px] font-mono border-r border-white/10 truncate ${selected ? 'bg-purple-500/20 text-purple-200' : 'bg-[#0d0d10] text-white/50 hover:text-white/80'}`}
+              <div
+                className={`sticky left-0 z-10 shrink-0 flex items-stretch border-r border-white/10 ${selected ? 'bg-purple-500/20 text-purple-200' : 'bg-[#0d0d10] text-white/50'}`}
                 style={{ width: HEADER_W }}
               >
-                {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track)}
-              </button>
+                <button
+                  onClick={() => { selectTrack(track); selectClip(null) }}
+                  className="flex-1 min-w-0 text-left px-2 text-[11px] font-mono truncate hover:text-white/80"
+                >
+                  {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track)}
+                </button>
+                {track !== ALL_DANCERS && onDancerSetup && (
+                  <button
+                    onClick={() => { selectTrack(track); onDancerSetup(track) }}
+                    className="px-1.5 text-[11px] text-white/30 hover:text-purple-200"
+                    title={`${trackLabel(track)}'s costume: LED count and GPIO pin of each segment`}
+                    aria-label={`${trackLabel(track)} costume setup`}
+                  >
+                    ⚙
+                  </button>
+                )}
+              </div>
               <div
                 className="relative"
                 style={{ width: contentW }}

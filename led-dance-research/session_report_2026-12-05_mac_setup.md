@@ -77,11 +77,26 @@ the sole of each shoe (≈15 LEDs at 60 LED/m). Other segments still to be measu
 
 **Not verified (needs hardware):** a real router and ESP32s: timing on the stage (aim: beacons arrive within a few ms), signal at the far side of the stage, all 5 costumes at once.
 
+## Part 4 — Hardware stage: per-dancer costume setup, simulation as a switch
+
+**Owner's request:** the simulation is no longer needed day to day but should stay as an option; clicking a dancer
+should go straight to asking that costume's LED count and GPIO pin for every segment.
+
+| Change | Where |
+|---|---|
+| Each dancer's own LED counts and pins (`perDancer`, by segment id; the rest follows the shared setup), saved in the browser and the show file | `lib/show/model.ts` (`zonesForDancer`, `parsePerDancer`), `store/useCostumeStore.ts` |
+| Costume Setup: **ALL DANCERS / DANCER N** tabs; a dancer's tab asks LEDs and pin per segment, purple = own value, ↺ / reset back to shared | `components/timeline/CostumeSetup.tsx`, new `CostumeSetupDialog.tsx` |
+| Opens on the dancer: click a dancer on the stage, ⚙ beside a dancer's track, a costume card or a dancer in the router table in Show Mode (not while the show runs) | `TimelineView.tsx`, `Timeline.tsx`, `ShowModeView.tsx` |
+| Firmware download (one dancer or all), firmware status, stage and Costume view use each dancer's own counts ("304–415 LEDs/costume") | `TimelineView.tsx`, `firmware-bundle.ts`, `use-firmware-status.ts`, `StageCanvas.tsx` |
+| Show Mode **Simulation** switch (off by default): off = costume cards (segments, LEDs, pins, firmware, Wi-Fi); on = digital twin + SIMULATE | `ShowModeView.tsx`, new `components/showmode/CostumePanel.tsx`, `store/useViewStore.ts` |
+
+**Verified:** types, lint, **196 tests** passed (new `tests/dancer-setup.test.ts`: per-dancer zones, file parsing, show file round trip, all-dancers zip with 106/105 for one dancer only, store set/clear/reset). In the browser: ⚙ Dancer 2 → form; legs 106/105 → Dancer 2 shows 415 LEDs, others 304; Show Mode cards and the Simulation switch. Test values were removed afterwards.
+
 ## Not done yet / next steps
 
 1. **Plug in an ESP32** (USB) and check that a `/dev/cu.usbserial-*` or `/dev/cu.SLAB_*` / `/dev/cu.wchusbserial*` port appears. No ESP32 was connected during this session.
 2. Set up the show router (see `firmware/esp32/README.md` → Wi-Fi router link), download costume firmware with its name and password, flash one costume (`arduino-cli upload -b esp32:esp32:esp32 -p <port>`), then Show Mode → CONNECT WI-FI → ARM → START.
 3. Check the boot wiring printout against the costume; test one strip per pin, then all 11 at once (frame rate, colours on the first LED: 3.3 V data).
 4. Run the ESP32 test-plan additions in `firmware/esp32/README.md`, then bench T1–T12.
-5. Enter the measured counts in Costume Setup (legs 106 / 105, shoes ~15) and measure the hat, body, arms and gloves.
+5. Enter each dancer's measured counts in Costume Setup → DANCER N (legs 106 / 105, shoes ~15) and measure the hat, body, arms and gloves.
 6. Review the npm audit warnings.

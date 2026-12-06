@@ -235,14 +235,17 @@ export function buildFirmwareForAll(
   zoneIds: string[],
   output: LedOutput,
   generatedAt = new Date(),
-  strip?: StripSettings,
+  /** One for every costume, or each dancer's own (their LED counts and pins). */
+  stripFor?: StripSettings | ((dancer: number) => StripSettings),
   board: Board = 'nano',
 ): { path: string; text: string }[] {
   const info = BOARD_INFO[board]
+  const stripOf = (d: number) => (typeof stripFor === 'function' ? stripFor(d) : stripFor)
+  const strip = stripOf(0)
   const files: { path: string; text: string }[] = []
   const pad = String(project.dancers).length < 2 ? 2 : String(project.dancers).length
   for (let d = 0; d < project.dancers; d++) {
-    const one = buildFirmware(t, project, zoneIds, d, output, generatedAt, strip, board)
+    const one = buildFirmware(t, project, zoneIds, d, output, generatedAt, stripOf(d), board)
     if (d === 0) files.push(...one.filter((f) => f.path.startsWith(`${info.base}/`)))
     const dir = `dancer_${String(d + 1).padStart(pad, '0')}`
     files.push(...one.filter((f) => f.path.startsWith(`${info.costume}/`)).map((f) => ({ path: `${dir}/${f.path}`, text: f.text })))

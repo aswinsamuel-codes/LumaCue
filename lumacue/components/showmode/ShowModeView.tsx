@@ -6,6 +6,8 @@ import { useViewStore } from '@/store/useViewStore'
 
 const Stage3D = dynamic(() => import('@/components/timeline/Stage3D'), { ssr: false })
 import BenchTestLog from '@/components/showmode/BenchTestLog'
+import CostumePanel from '@/components/showmode/CostumePanel'
+import CostumeSetupDialog from '@/components/timeline/CostumeSetupDialog'
 import { buildLayout } from '@/lib/show/body'
 import { formatShowTime } from '@/lib/show/model'
 import { useShowPlayback } from '@/lib/show/playback'
@@ -30,7 +32,9 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
     connectBase, connectSimulator, disconnectBase, arm, start, blackout, toggleBeacons, showEnded, setMusicSync, syncToMusic, setSpeakerDelay, measureDrift,
   } = useCostumeStore()
   const pb = useShowPlayback()
-  const { view3d, setView3d } = useViewStore()
+  const { view3d, setView3d, simulation, setSimulation } = useViewStore()
+  // Costume setup for one dancer (LED counts and pins), opened from a costume card or the router table.
+  const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
   const layout = useMemo(() => buildLayout(zones), [zones])
   // Which costumes carry the show as it is now (by the last firmware download for each dancer).
   const { perDancer: firmware, toUpdate: staleCount } = useFirmwareStatus()
@@ -167,12 +171,22 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
 
   return (
     <div className="flex gap-3 h-full min-h-0">
-      {/* View-only digital twin */}
+      {/* The real costumes, or (Simulation on) the view-only digital twin */}
+      {!simulation ? (
+        <div className="relative flex-1 min-w-0 rounded-xl border border-white/10 overflow-hidden flex flex-col">
+          <div className="flex items-center justify-between px-3 pt-3">
+            <p className="text-white/60 text-[10px] font-mono tracking-widest">COSTUMES · click one to set its LED counts and pins</p>
+            <SimulationToggle on={false} onChange={setSimulation} />
+          </div>
+          <div className="flex-1 min-h-0"><CostumePanel firmware={firmware} onSetup={(d) => { if (!running) setSetup({ dancer: d }) }} /></div>
+        </div>
+      ) : (
       <div className="relative flex-1 min-w-0 rounded-xl border border-white/10 overflow-hidden">
         {/* The costumes run speakerDelayMs behind the laptop's music, so the twin does too. */}
         {view3d
           ? <Stage3D project={project} layout={layout} timeMs={Math.max(0, pb.timeMs - speakerDelayMs)} view="all" focusDancer={-1} dark={!running} />
           : <StageCanvas project={project} layout={layout} timeMs={Math.max(0, pb.timeMs - speakerDelayMs)} view="all" focusDancer={-1} brightness={brightness} xray={false} dark={!running} />}
+        <div className="absolute top-2 right-14 z-10"><SimulationToggle on onChange={setSimulation} /></div>
         <button
           onClick={() => setView3d(!view3d)}
           className="absolute top-2 right-2 z-10 px-2.5 py-1.5 rounded-md border text-[11px] font-mono bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
@@ -184,6 +198,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
           Simulation of &quot;{project.name}&quot; · dark until START
         </p>
       </div>
+      )}
 
       <div className="w-80 shrink-0 flex flex-col gap-3 overflow-y-auto">
         {/* Base station link */}
@@ -208,7 +223,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
                   CONNECT WI-FI
                 </button>
               )}
-              {!baseConnected && (
+              {!baseConnected && simulation && (
                 <button
                   onClick={() => void connectSimulator()}
                   title="Rehearse Show Mode with a pretend base station (no hardware)"
@@ -237,7 +252,11 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
                     const on = !!c?.online
                     return (
                       <tr key={d} className={on ? 'text-white/80' : 'text-white/30'}>
-                        <td className="py-0.5"><span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${on ? 'bg-green-400' : 'bg-red-400/60'}`} />Dancer {d + 1}</td>
+                        <td className="py-0.5">
+                          <button onClick={() => { if (!running) setSetup({ dancer: d }) }} className="hover:text-purple-200 hover:underline" title={`Dancer ${d + 1}'s LED counts and pins`}>
+                            <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${on ? 'bg-green-400' : 'bg-red-400/60'}`} />Dancer {d + 1}
+                          </button>
+                        </td>
                         <td>{c ? c.ip : 'not seen'}</td>
                         <td>{c ? (on ? c.state : `${Math.round(c.ageMs / 1000)} s ago`) : ''}</td>
                         <td className={`text-right ${c && c.rssi < -75 ? 'text-yellow-300' : ''}`} title="Wi-Fi signal at the costume (dBm). Below about -75 the link gets unreliable">{c ? `${c.rssi} dBm` : ''}</td>
@@ -409,6 +428,20 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
 
       </div>
       {benchLogOpen && <BenchTestLog onClose={() => setBenchLogOpen(false)} />}
+      {setup && <CostumeSetupDialog dancer={setup.dancer} onDancer={(d) => setSetup({ dancer: d })} onClose={() => setSetup(null)} />}
     </div>
+  )
+}
+
+/** Simulation on/off: the twin and the pretend base station are for rehearsing without the costumes. */
+function SimulationToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label
+      className="flex items-center gap-1.5 px-2 py-1 rounded-md border border-white/10 bg-black/40 text-[10px] font-mono text-white/50 cursor-pointer hover:text-white"
+      title="Simulation: the digital twin of the show and the SIMULATE base station, for rehearsing without the costumes"
+    >
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="accent-purple-500" />
+      Simulation
+    </label>
   )
 }

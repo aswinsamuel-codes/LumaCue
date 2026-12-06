@@ -8,12 +8,23 @@ import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { CURRENT_LIMIT_MA, MA_FULL_WHITE, MA_ONE_COLOUR } from '@/lib/show/checklist'
 import { checkPins, DEFAULT_PIN, ESP32_LED_PINS, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
 import { BOARD_LIMITS } from '@/lib/show/bench'
+import { zonesForDancer } from '@/lib/show/model'
+import { useShowStore } from '@/store/useShowStore'
 
 const POWER_BANK_MAH = 5000
 const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
 
-export default function CostumeSetup() {
-  const { zones, brightness, addZone, updateZone, deleteZone, setBrightness, setZones } = useCostumeStore()
+/**
+ * dancer null: the shared setup (segments, body positions, default LED counts and pins, brightness).
+ * dancer N: that dancer's own costume: the LED count counted on each strip and the pin it is wired to.
+ */
+export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: number | null; onDancer?: (d: number | null) => void }) {
+  const { zones: shared, perDancer, brightness, addZone, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
+  const dancers = useShowStore((s) => s.project.dancers)
+  const own = dancer === null ? null : perDancer[dancer] ?? {}
+  // What this costume really has: the shared setup, or this dancer's own counts and pins.
+  const zones = dancer === null ? shared : zonesForDancer(shared, perDancer, dancer)
+  const ownCount = (d: number) => Object.keys(perDancer[d] ?? {}).length
   const [newName, setNewName] = useState('')
   const [drawing, setDrawing] = useState<string | null>(null) // zone id whose LED lines are being drawn
   const drawingZone = zones.find((z) => z.id === drawing) ?? null
@@ -37,8 +48,33 @@ export default function CostumeSetup() {
 
   return (
     <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-sm p-4">
+      {onDancer && (
+        <div className="flex flex-wrap items-center gap-1 mb-3" role="tablist" aria-label="Whose costume">
+          <button role="tab" aria-selected={dancer === null} onClick={() => onDancer(null)} className={tab(dancer === null)} title="Segments, body positions and the LED counts and pins every costume starts with">
+            ALL DANCERS
+          </button>
+          {Array.from({ length: dancers }, (_, d) => (
+            <button key={d} role="tab" aria-selected={dancer === d} onClick={() => onDancer(d)} className={tab(dancer === d)} title={ownCount(d) ? `Dancer ${d + 1} has their own LED count or pin on ${ownCount(d)} segment(s)` : `Dancer ${d + 1} uses the shared setup`}>
+              DANCER {d + 1}{ownCount(d) ? ' •' : ''}
+            </button>
+          ))}
+        </div>
+      )}
+      {dancer !== null && (
+        <div className="mb-3 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-[11px] text-purple-100/90 flex items-start justify-between gap-3">
+          <span>
+            <b>Dancer {dancer + 1}&apos;s costume.</b> Count the LEDs on each strip and pick the GPIO pin its data wire goes to.
+            Both are written into this dancer&apos;s firmware. Purple = this dancer&apos;s own value; the rest are the same as all dancers.
+          </span>
+          {own && Object.keys(own).length > 0 && (
+            <button onClick={() => resetDancer(dancer)} className="shrink-0 text-[10px] font-mono text-purple-200/70 hover:text-white underline" title="Forget this dancer's own counts and pins">
+              reset
+            </button>
+          )}
+        </div>
+      )}
       {/* Ready-made costumes: zone ids stay a, b, c… so sections keep pointing at the same parts */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-3">
+      {dancer === null && <div className="flex flex-wrap items-center gap-1.5 mb-3">
         <span className="text-white/30 text-[10px] font-mono mr-1">TEMPLATE</span>
         {COSTUME_TEMPLATES.map((t) => (
           <button
@@ -50,8 +86,8 @@ export default function CostumeSetup() {
             {t.label}
           </button>
         ))}
-      </div>
-      {zones.length > 3 && (
+      </div>}
+      {dancer === null && zones.length > 3 && (
         <p className="text-yellow-300/70 text-[10px] font-mono mb-2">
           The Nano bench firmware drives the first 3 segments only. The ESP32 firmware drives up to {BOARD_LIMITS.esp32.maxZones}, each on its GPIO pin below.
         </p>
@@ -70,6 +106,58 @@ export default function CostumeSetup() {
       <div className="flex flex-col gap-1.5 mb-3">
         {zones.map((zone, i) => {
           const first = zones.slice(0, i).reduce((n, z) => n + z.leds, 0)
+          const ownLeds = own?.[zone.id]?.leds !== undefined
+          const ownPin = own?.[zone.id]?.pin !== undefined
+          if (dancer !== null) {
+            const base = shared[i]
+            return (
+              <div key={zone.id} className="flex items-center gap-2">
+                <span className="flex-1 min-w-0 px-2 py-1.5 text-white text-xs truncate">{zone.name}</span>
+                <span className="w-28 px-1 text-white/40 text-[11px] truncate">{PLACEMENT_LABELS[zone.placement] ?? zone.placement}</span>
+                <span className="w-7" />
+                <input
+                  type="number"
+                  min={1}
+                  max={300}
+                  autoFocus={i === 0}
+                  value={zone.leds}
+                  onChange={(e) => {
+                    const v = Math.max(1, Math.min(300, Number(e.target.value) || 1))
+                    setDancerSegment(dancer, zone.id, { leds: v === base.leds ? null : v })
+                  }}
+                  className={`w-16 bg-black/40 border rounded-md px-2 py-1.5 text-xs font-mono focus:outline-none focus:border-purple-400 ${ownLeds ? 'border-purple-500/60 text-purple-200' : 'border-white/10 text-white/60'}`}
+                  aria-label={`Dancer ${dancer + 1} ${zone.name} LED count`}
+                  title={`LEDs on Dancer ${dancer + 1}'s ${zone.name} strip (all dancers: ${base.leds})`}
+                />
+                <select
+                  value={zone.pin ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value === '' ? DEFAULT_PIN : Number(e.target.value)
+                    setDancerSegment(dancer, zone.id, { pin: v === (base.pin ?? DEFAULT_PIN) ? null : v })
+                  }}
+                  className={`w-20 bg-black/40 border rounded-md px-1 py-1.5 text-xs font-mono focus:outline-none focus:border-purple-400 ${pinIssues.some((x) => x.level === 'error' && x.message.includes(`GPIO ${pins[i]} `)) ? 'border-red-500/60 text-white' : ownPin ? 'border-purple-500/60 text-purple-200' : 'border-white/10 text-white/60'}`}
+                  aria-label={`Dancer ${dancer + 1} ${zone.name} ESP32 data pin`}
+                  title={`GPIO pin of Dancer ${dancer + 1}'s ${zone.name} data wire (all dancers: GPIO ${base.pin ?? DEFAULT_PIN})`}
+                >
+                  <option value="">GPIO {DEFAULT_PIN}*</option>
+                  {ESP32_LED_PINS.map((p) => (
+                    <option key={p.pin} value={p.pin}>GPIO {p.pin}{p.caution ? ' ⚠' : ''}</option>
+                  ))}
+                </select>
+                <span className="w-20 text-white/30 text-[11px] font-mono tabular-nums">
+                  LED {first}–{first + zone.leds - 1}
+                </span>
+                <button
+                  onClick={() => setDancerSegment(dancer, zone.id, { leds: null, pin: null })}
+                  disabled={!ownLeds && !ownPin}
+                  className="w-6 h-6 rounded text-purple-300/60 hover:text-white hover:bg-purple-500/10 transition-all text-xs disabled:opacity-0"
+                  title="Same as all dancers"
+                >
+                  ↺
+                </button>
+              </div>
+            )
+          }
           return (
             <div key={zone.id} className="flex items-center gap-2">
               <input
@@ -166,6 +254,10 @@ export default function CostumeSetup() {
         </table>
       )}
 
+      {dancer !== null && (
+        <p className="text-white/30 text-[10px] font-mono mb-4">Segment names, body positions and the brightness cap are shared: change them under ALL DANCERS.</p>
+      )}
+      {dancer === null && <>
       <div className="flex gap-2 mb-4">
         <input
           placeholder="New zone (e.g. Zone D — back)"
@@ -199,6 +291,7 @@ export default function CostumeSetup() {
           style={{ background: `linear-gradient(to right, #a855f7 ${brightness}%, #ffffff15 ${brightness}%)` }}
         />
       </div>
+      </>}
 
       {/* Power estimate */}
       <div className="grid grid-cols-4 gap-2">
@@ -224,6 +317,9 @@ export default function CostumeSetup() {
     </div>
   )
 }
+
+const tab = (on: boolean) =>
+  `text-[10px] px-2 py-1 rounded font-mono border transition-all ${on ? 'bg-purple-500/25 border-purple-500/50 text-purple-100' : 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/10'}`
 
 function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (

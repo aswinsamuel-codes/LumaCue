@@ -9,6 +9,7 @@ import { useDashboardStore } from '@/store/useDashboardStore'
 import type { LogType } from '@/store/useDashboardStore'
 import { PLACEMENTS } from '@/lib/show/body'
 import { parseCostume } from '@/lib/show/model'
+import type { DancerSegment, PerDancer } from '@/lib/show/model'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import type { Placement, StripPath } from '@/lib/show/body'
 
@@ -23,6 +24,12 @@ export interface CostumeZone {
 
 interface CostumeState {
   zones: CostumeZone[]
+  /** Each dancer's own LED counts and pins (measured on their costume); see zonesForDancer. */
+  perDancer: PerDancer
+  /** Set (or with null, go back to the shared value for) one dancer's LED count or pin on a segment. */
+  setDancerSegment: (dancer: number, zoneId: string, patch: { leds?: number | null; pin?: number | null }) => void
+  /** Use the shared setup again for every segment of this dancer. */
+  resetDancer: (dancer: number) => void
   brightness: number          // % of full, applied in costume firmware
   baseConnected: boolean
   baseKind: 'usb' | 'simulator' | 'wifi' | null
@@ -55,8 +62,8 @@ interface CostumeState {
   addZone: (name: string, leds: number) => void
   updateZone: (id: string, patch: Partial<Omit<CostumeZone, 'id'>>) => void
   deleteZone: (id: string) => void
-  /** Replace every zone, e.g. from a costume template. */
-  setZones: (zones: CostumeZone[], label?: string) => void
+  /** Replace every zone, e.g. from a costume template (each dancer's own values are cleared unless given). */
+  setZones: (zones: CostumeZone[], label?: string, perDancer?: PerDancer) => void
   setBrightness: (v: number) => void
   connectBase: (port?: SerialPortLike) => Promise<void>
   connectSimulator: () => Promise<void>
@@ -207,13 +214,13 @@ function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string } {
 }
 
 /** Costume setup saved in this browser (same checks as a show file's); defaults if missing or damaged. */
-function loadCostume(): { zones: CostumeZone[]; brightness: number } {
+function loadCostume(): { zones: CostumeZone[]; brightness: number; perDancer: PerDancer } {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(COSTUME_KEY) : null
     const saved = raw ? parseCostume(JSON.parse(raw)) : null
-    return saved ?? { zones: DEFAULT_ZONES, brightness: 25 }
+    return saved ? { perDancer: {}, ...saved } : { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
   } catch {
-    return { zones: DEFAULT_ZONES, brightness: 25 }
+    return { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
   }
 }
 
@@ -255,12 +262,38 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     if (zone) log('WARN', `${zone.name} removed`)
   },
 
-  setZones: (zones, label) => {
-    set({ zones })
+  setZones: (zones, label, perDancer = {}) => {
+    set({ zones, perDancer })
     log('ACTION', `Costume set up${label ? ` (${label})` : ''}: ${zones.length} zones, ${zones.reduce((n, z) => n + z.leds, 0)} LEDs`)
   },
 
   setBrightness: (v) => set({ brightness: v }),
+
+  setDancerSegment: (dancer, zoneId, patch) => {
+    set((s) => {
+      const own: Record<string, DancerSegment> = { ...(s.perDancer[dancer] ?? {}) }
+      const seg: DancerSegment = { ...(own[zoneId] ?? {}) }
+      for (const k of ['leds', 'pin'] as const) {
+        if (patch[k] === null) delete seg[k]
+        else if (patch[k] !== undefined) seg[k] = patch[k]!
+      }
+      if (Object.keys(seg).length) own[zoneId] = seg
+      else delete own[zoneId]
+      const perDancer = { ...s.perDancer }
+      if (Object.keys(own).length) perDancer[dancer] = own
+      else delete perDancer[dancer]
+      return { perDancer }
+    })
+  },
+
+  resetDancer: (dancer) => {
+    set((s) => {
+      const perDancer = { ...s.perDancer }
+      delete perDancer[dancer]
+      return { perDancer }
+    })
+    log('INFO', `Dancer ${dancer + 1} uses the shared costume setup again`)
+  },
 
   connectBase: async (port) => {
     if (!isWebSerialSupported()) {
@@ -394,6 +427,6 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
 
 // Keep Costume setup across reloads (sections and firmware downloads refer to these zone ids).
 useCostumeStore.subscribe((s, prev) => {
-  if (s.zones === prev.zones && s.brightness === prev.brightness) return
-  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness })) } catch { /* storage blocked */ }
+  if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer) return
+  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer })) } catch { /* storage blocked */ }
 })

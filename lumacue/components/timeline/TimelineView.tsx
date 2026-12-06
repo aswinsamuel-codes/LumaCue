@@ -9,12 +9,12 @@ const Stage3D = dynamic(() => import('@/components/timeline/Stage3D'), { ssr: fa
 import Timeline from '@/components/timeline/Timeline'
 import type { SnapMode } from '@/components/timeline/Timeline'
 import Inspector from '@/components/timeline/Inspector'
-import CostumeSetup from '@/components/timeline/CostumeSetup'
+import CostumeSetupDialog from '@/components/timeline/CostumeSetupDialog'
 import AutoCueDialog from '@/components/timeline/AutoCueDialog'
 import SectionsDialog from '@/components/timeline/SectionsDialog'
 import RehearsalVideo from '@/components/timeline/RehearsalVideo'
 import { buildLayout } from '@/lib/show/body'
-import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson } from '@/lib/show/model'
+import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
 import { cueSheetCsv } from '@/lib/show/cue-sheet'
 import { useShowPlayback } from '@/lib/show/playback'
 import { exportArduinoShow } from '@/lib/show/arduino-export'
@@ -40,7 +40,7 @@ const btnOn = `${btn} bg-purple-500/25 border-purple-500/50 text-purple-100`
 
 export default function TimelineView({ active }: { active: boolean }) {
   const { project, selectedClipId, selectedTrack, selectTrack, deleteClip, duplicateClip, undo, redo, past, future, setProject, replaceProject } = useShowStore()
-  const { zones, brightness, setZones, setBrightness, link, wifiSsid, wifiPassword, setLink } = useCostumeStore()
+  const { zones, perDancer, brightness, setZones, setBrightness, link, wifiSsid, wifiPassword, setLink } = useCostumeStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const pb = useShowPlayback()
 
@@ -55,7 +55,8 @@ export default function TimelineView({ active }: { active: boolean }) {
   const firmwareToUpdate = useFirmwareStatus().toUpdate
   // board 'esp32' always has output 'strip' (the ESP32 costume drives a strip only).
   const [arduino, setArduino] = useState<{ dancer: number; output: LedOutput; board: Board; error?: string; busy?: boolean } | null>(null)
-  const [setupOpen, setSetupOpen] = useState(false)
+  // Costume setup dialog: shared (dancer null) or one dancer's own LED counts and pins.
+  const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
   const [autoOpen, setAutoOpen] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
@@ -111,7 +112,7 @@ export default function TimelineView({ active }: { active: boolean }) {
   }
 
   const exportJson = () => {
-    downloadBlob(new Blob([showFileJson(project, { zones, brightness })], { type: 'application/json' }), `${safeFileName(project.name)}.lumacue.json`)
+    downloadBlob(new Blob([showFileJson(project, { zones, brightness, perDancer })], { type: 'application/json' }), `${safeFileName(project.name)}.lumacue.json`)
   }
 
   // Printable list of what happens when, for rehearsals (opens in Excel / Sheets).
@@ -127,7 +128,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       if (!result.ok) throw new Error(result.error)
       replaceProject(result.project)
       if (result.costume) {
-        setZones(result.costume.zones, 'from the show file')
+        setZones(result.costume.zones, 'from the show file', result.costume.perDancer)
         setBrightness(result.costume.brightness)
       }
       pb.seek(0)
@@ -141,25 +142,29 @@ export default function TimelineView({ active }: { active: boolean }) {
   const zoneIds = useMemo(() => zones.map((z) => z.id), [zones])
   const arduinoCode = arduino ? exportArduinoShow(project, zoneIds, arduino.dancer, { output: arduino.output, board: arduino.board }) : ''
 
+  // The dialog's dancer: their own LED counts and pins.
+  const dialogZones = useMemo(() => (arduino ? zonesForDancer(zones, perDancer, arduino.dancer) : zones), [arduino, zones, perDancer])
+  const dialogLayout = useMemo(() => buildLayout(dialogZones), [dialogZones])
+
   // Preflight for the export dialog: will this dancer's costume look like the preview, and does it fit?
   const preflight = useMemo(() => {
     if (!arduino) return null
     const { cues, notes } = compileBenchCues(project, zoneIds, arduino.dancer, arduino.output, arduino.board)
-    const frame = new Float32Array(layout.total * 3)
+    const frame = new Float32Array(dialogLayout.total * 3)
     const fidelity = benchFidelity(project, zoneIds, arduino.dancer, (t) => {
-      renderDancer(project, layout, arduino.dancer, t, frame)
-      return layout.zones.slice(0, BOARD_LIMITS[arduino.board].maxZones).map((z) => {
+      renderDancer(project, dialogLayout, arduino.dancer, t, frame)
+      return dialogLayout.zones.slice(0, BOARD_LIMITS[arduino.board].maxZones).map((z) => {
         let r = 0, g = 0, b = 0
         for (let i = z.start; i < z.start + z.count; i++) { r += frame[i * 3]; g += frame[i * 3 + 1]; b += frame[i * 3 + 2] }
         return [r / z.count, g / z.count, b / z.count] as [number, number, number]
       })
-    }, 100, arduino.output, zones.map((z) => z.leds), benchPositions(arduino.output, zones, arduino.board), arduino.board)
+    }, 100, arduino.output, dialogZones.map((z) => z.leds), benchPositions(arduino.output, dialogZones, arduino.board), arduino.board)
     return { cues: cues.length, notes, fidelity }
-  }, [arduino, project, zoneIds, layout, zones])
+  }, [arduino, project, zoneIds, dialogLayout, dialogZones])
 
   // Power for the strip build: at 100 % once per show edit, scaled to the brightness cap.
   const dialogDancer = arduino && arduino.output === 'strip' ? arduino.dancer : null
-  const power100 = useMemo(() => (dialogDancer === null ? null : showPower(project, layout, dialogDancer)), [dialogDancer, project, layout])
+  const power100 = useMemo(() => (dialogDancer === null ? null : showPower(project, dialogLayout, dialogDancer)), [dialogDancer, project, dialogLayout])
   const power = power100 && scalePower(power100, brightness)
 
   // Ready-to-upload sketches: the repo templates with this show, its length and the LED type filled in.
@@ -170,14 +175,18 @@ export default function TimelineView({ active }: { active: boolean }) {
       const res = await fetch(`/api/firmware?board=${arduino.board}`)
       const body = await res.json()
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
-      const strip = { zoneLeds: zones.map((z) => z.leds), brightnessPct: brightness, shapes: zones, pins: zones.map((z) => z.pin), names: zones.map((z) => z.name), link: { mode: link, ssid: wifiSsid, password: wifiPassword } }
+      // Each dancer's firmware gets that dancer's own LED counts and pins.
+      const stripOf = (d: number) => {
+        const zs = zonesForDancer(zones, perDancer, d)
+        return { zoneLeds: zs.map((z) => z.leds), brightnessPct: brightness, shapes: zs, pins: zs.map((z) => z.pin), names: zs.map((z) => z.name), link: { mode: link, ssid: wifiSsid, password: wifiPassword } }
+      }
       const files = all
-        ? buildFirmwareForAll(body as FirmwareTemplates, project, zoneIds, arduino.output, new Date(), strip, arduino.board)
-        : buildFirmware(body as FirmwareTemplates, project, zoneIds, arduino.dancer, arduino.output, new Date(), strip, arduino.board)
+        ? buildFirmwareForAll(body as FirmwareTemplates, project, zoneIds, arduino.output, new Date(), stripOf, arduino.board)
+        : buildFirmware(body as FirmwareTemplates, project, zoneIds, arduino.dancer, arduino.output, new Date(), stripOf(arduino.dancer), arduino.board)
       const folder = `lumacue_${safeFileName(project.name)}_${arduino.board}_${all ? 'all_dancers' : `dancer${arduino.dancer + 1}`}`
       downloadBlob(makeZip(files.map((f) => ({ path: `${folder}/${f.path}`, text: f.text }))), `${folder}.zip`)
       for (const d of all ? Array.from({ length: project.dancers }, (_, i) => i) : [arduino.dancer]) {
-        recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: arduino.output, board: arduino.board, ...strip }), output: arduino.output, board: arduino.board, downloadedAt: Date.now() })
+        recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: arduino.output, board: arduino.board, ...stripOf(d) }), output: arduino.output, board: arduino.board, downloadedAt: Date.now() })
       }
       addLog('SYNC', `Show · firmware for ${all ? `all ${project.dancers} dancers` : `Dancer ${arduino.dancer + 1}`} downloaded (${folder}.zip, ${formatShowTime(project.lengthMs)})`)
       setArduino({ ...arduino, busy: false })
@@ -203,7 +212,7 @@ export default function TimelineView({ active }: { active: boolean }) {
               brightness={brightness}
               xray={xray}
               bench={costumeView}
-              onPickDancer={(d) => selectTrack(d)}
+              onPickDancer={(d) => { selectTrack(d); setSetup({ dancer: d }) }}
             />
           )}
           {videoOpen && <RehearsalVideo timeMs={pb.timeMs} playing={pb.playing} onClose={() => setVideoOpen(false)} />}
@@ -226,7 +235,7 @@ export default function TimelineView({ active }: { active: boolean }) {
               {costumeView === null ? 'Preview' : costumeView === 'esp32' ? 'Costume: ESP32' : costumeView === '5mm' ? 'Costume: Nano 5 mm' : 'Costume: Nano strip'}
             </button>
             <button className={videoOpen ? btnOn : btnIdle} onClick={() => setVideoOpen(!videoOpen)} title="Play a filmed rehearsal in step with the show">🎥 Video</button>
-            <button className={btnIdle} onClick={() => setSetupOpen(true)} title="Zones, LED counts, body positions, brightness and battery">⚙ Costume setup</button>
+            <button className={btnIdle} onClick={() => setSetup({ dancer: null })} title="Zones, LED counts, body positions, brightness and battery; each dancer's own LED counts and pins">⚙ Costume setup</button>
           </div>
         </div>
         <Inspector timeMs={pb.timeMs} audioLoaded={!!peaks} />
@@ -314,6 +323,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       )}
 
       <Timeline
+        onDancerSetup={(d) => setSetup({ dancer: d })}
         timeMs={pb.timeMs}
         pxPerSec={pxPerSec}
         snap={snap === 'beat' && !peaks ? 'grid' : snap}
@@ -337,19 +347,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       )}
 
       {/* Costume setup: edits update the digital twin behind the dialog live */}
-      {setupOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/40 p-4 pt-24" onClick={() => setSetupOpen(false)}>
-          <div className="w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-2 px-1">
-              <p className="text-white/60 text-[10px] font-mono tracking-widest">COSTUME SETUP · applies to every dancer</p>
-              <button className={btnIdle} onClick={() => setSetupOpen(false)}>Done</button>
-            </div>
-            <div className="bg-[#0f0f0f] rounded-xl">
-              <CostumeSetup />
-            </div>
-          </div>
-        </div>
-      )}
+      {setup && <CostumeSetupDialog dancer={setup.dancer} onDancer={(d) => setSetup({ dancer: d })} onClose={() => setSetup(null)} />}
 
       {/* Firmware export */}
       {arduino && (
@@ -386,7 +384,7 @@ export default function TimelineView({ active }: { active: boolean }) {
                 ⬇ All {project.dancers} dancers
               </button>
               <p className="text-white/50 text-[11px]">
-                Both sketches, ready to upload: show, length ({formatShowTime(project.lengthMs)}) and LED type already set{arduino.board === 'esp32' ? `, plus ${Math.min(zones.length, BOARD_LIMITS.esp32.maxZones)} segments with their LED counts and GPIO pins from Costume setup` : ''}. Unzip, open each <code>.ino</code> in the Arduino IDE, upload.
+                Both sketches, ready to upload: show, length ({formatShowTime(project.lengthMs)}) and LED type already set{arduino.board === 'esp32' ? `, plus ${Math.min(dialogZones.length, BOARD_LIMITS.esp32.maxZones)} segments with Dancer ${arduino.dancer + 1}'s LED counts and GPIO pins from Costume setup` : ''}. Unzip, open each <code>.ino</code> in the Arduino IDE, upload.
               </p>
             </div>
             {arduino.board === 'esp32' && (
@@ -430,7 +428,7 @@ export default function TimelineView({ active }: { active: boolean }) {
             )}
             {arduino.board === 'esp32' && (
               <p className="text-white/40 text-[11px] font-mono mb-3">
-                Segments → pins: {zones.slice(0, BOARD_LIMITS.esp32.maxZones).map((z, i) => `${z.name} ${z.leds} LEDs @ GPIO ${segmentPins(zones.map((x) => x.pin), zones.length)[i]}`).join(' · ')}
+                Dancer {arduino.dancer + 1} segments → pins: {dialogZones.slice(0, BOARD_LIMITS.esp32.maxZones).map((z, i) => `${z.name} ${z.leds} LEDs @ GPIO ${segmentPins(dialogZones.map((x) => x.pin), dialogZones.length)[i]}`).join(' · ')}
               </p>
             )}
             {arduino.error && <p className="text-red-400 text-[11px] font-mono mb-3">Couldn&apos;t build the sketches: {arduino.error}</p>}

@@ -47,6 +47,17 @@ The show format, effects, sync rules and serial commands are the **same as the b
 | Base station button | D2 to GND | BOOT button (GPIO 0) |
 | Base reference LED | D3 + resistor | on-board LED (GPIO 2 on most dev boards) |
 
+## Each dancer's costume: own LED counts and pins (5 Dec 2026)
+
+Hand-made costumes differ (one pant leg 106 LEDs, the other 105). **Costume Setup → DANCER N** asks, for that dancer,
+the LED count of each segment's strip and the GPIO pin its data wire goes to; empty values follow **ALL DANCERS**.
+Open it by clicking a dancer on the stage in Show Studio, the ⚙ next to a dancer's timeline track, or a costume card
+(or a dancer in the router table) in Show Mode. Each dancer's firmware, its "needs new firmware" check, the stage and
+the Costume view use that dancer's own numbers; they are saved in the browser and in the show file.
+
+Show Mode has a **Simulation** switch (off by default): off shows one card per real costume (segments, LEDs, pins,
+firmware state, Wi-Fi status); on brings back the digital twin and the SIMULATE base station for rehearsing.
+
 ## How the costume firmware is organised (1 Nov 2026)
 
 Built on the open-source patterns of WLED, xLights and NTUEE LightDance, adapted to LumaCue's cue tables:

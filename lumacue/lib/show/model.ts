@@ -133,6 +133,45 @@ export function formatShowTime(ms: number) {
 export interface SavedCostume {
   zones: { id: string; name: string; leds: number; placement: Placement; paths?: StripPath[]; pin?: number }[]
   brightness: number
+  /** Each dancer's own LED counts and pins where their costume differs from the shared setup. */
+  perDancer?: PerDancer
+}
+
+/** One dancer's own value for a segment; anything left out comes from the shared setup. */
+export interface DancerSegment { leds?: number; pin?: number }
+/** By dancer index (0 = Dancer 1), then by segment id. */
+export type PerDancer = Record<number, Record<string, DancerSegment>>
+
+/** The segments of one dancer's costume: the shared setup with that dancer's own LED counts and pins. */
+export function zonesForDancer<Z extends { id: string; leds: number; pin?: number }>(zones: Z[], perDancer: PerDancer | undefined, dancer: number): Z[] {
+  const own = perDancer?.[dancer]
+  if (!own) return zones
+  return zones.map((z) => {
+    const o = own[z.id]
+    if (!o) return z
+    return { ...z, ...(o.leds !== undefined ? { leds: o.leds } : {}), ...(o.pin !== undefined ? { pin: o.pin } : {}) }
+  })
+}
+
+const okLeds = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 300
+const okPinNo = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 39
+
+/** Per-dancer values from a file or storage: only well-formed numbers are kept. */
+export function parsePerDancer(x: unknown, maxDancers = 50): PerDancer {
+  const out: PerDancer = {}
+  if (!x || typeof x !== 'object') return out
+  for (const [dk, segs] of Object.entries(x as Record<string, unknown>)) {
+    const d = Number(dk)
+    if (!Number.isInteger(d) || d < 0 || d >= maxDancers || !segs || typeof segs !== 'object') continue
+    const one: Record<string, DancerSegment> = {}
+    for (const [id, v] of Object.entries(segs as Record<string, unknown>).slice(0, 64)) {
+      const r = (v ?? {}) as { leds?: unknown; pin?: unknown }
+      const seg: DancerSegment = { ...(okLeds(r.leds) ? { leds: r.leds } : {}), ...(okPinNo(r.pin) ? { pin: r.pin } : {}) }
+      if (id.length <= 32 && Object.keys(seg).length) one[id] = seg
+    }
+    if (Object.keys(one).length) out[d] = one
+  }
+  return out
 }
 
 export type ParseResult =
@@ -181,6 +220,7 @@ export function parseCostume(x: unknown): SavedCostume | null {
       return { id: z.id, name: z.name, leds: Math.round(z.leds), placement: z.placement, ...(paths ? { paths } : {}), ...(okPin ? { pin } : {}) }
     }),
     brightness,
+    ...(r.perDancer ? { perDancer: parsePerDancer(r.perDancer) } : {}),
   }
 }
 
