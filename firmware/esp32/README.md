@@ -30,7 +30,7 @@ from its own memory, so a late or lost packet never freezes the lights; beacons 
 The ESP32 has no SSH: the app talks to each costume directly over UDP. Firmware is still flashed over USB (updating over Wi-Fi, OTA, is a possible next step).
 
 
-**Update (5 Dec 2026): both sketches now compile** on macOS with arduino-esp32 core 3.3.12 + FastLED 3.10.8 (base 888 KB / 67 % flash, costume 941 KB / 71 % flash, no errors), and LumaCue's end-to-end ESP32 compile test passes. **Still never flashed or run on an ESP32.** Mac setup: see "Compiling the ESP32 firmware on macOS / Linux" in the root README.
+**Update (5 Dec 2026): both sketches now compile** on macOS with arduino-esp32 core 3.3.12 + FastLED 3.10.8 (now 3.10.10: see Segments) (base 888 KB / 67 % flash, costume 941 KB / 71 % flash, no errors), and LumaCue's end-to-end ESP32 compile test passes. **6 Dec 2026: flashed and run on a real ESP32 (ESP32-D0WD-V3): boots, LED check, USB-started show incl. custom animations.** Mac setup: see "Compiling the ESP32 firmware on macOS / Linux" in the root README.
 
 **Status (1 Nov 2026): written, NOT yet compiled, never run on an ESP32.** The ESP32 toolchain (arduino-esp32 core 3.3.12) is installed in `tools/arduino-esp32/`, but on the development laptop **Windows Smart App Control blocks the compiler's programs** (Code Integrity events 3033/3077 for the unsigned `xtensa-esp-elf` tools), so it can't run there. Compile on a machine without that block (or in the cloud) before flashing; the same block will likely stop uploads from that laptop too. The code is checked against the bench sketches by LumaCue's tests, and the shared render and canvas code compiles for the Nano, but the ESP32-only parts (ESP-NOW, FreeRTOS tasks) still need their first compile.
 
@@ -57,6 +57,43 @@ the Costume view use that dancer's own numbers; they are saved in the browser an
 
 Show Mode has a **Simulation** switch (off by default): off shows one card per real costume (segments, LEDs, pins,
 firmware state, Wi-Fi status); on brings back the digital twin and the SIMULATE base station for rehearsing.
+
+## Phone hotspot as the show network (6 Dec 2026, tested on hardware)
+
+A phone hotspot works as the "show router" for rehearsals. Three things made it work:
+
+- **Names with a trailing space or other capitals.** Hotspot names often end in an invisible space
+  ("My Phone " with a space at the end). If no network has the exact name, the costume scans in the background and joins the one
+  that matches apart from spaces/capitals, and says so on USB serial.
+- **Hotspots drop broadcasts between devices**, so the costume's first hellos never reach LumaCue. Until a
+  costume is online (and never mid-show), LumaCue now sends a 10-byte `PKT_DISCOVER` straight to every address on
+  its network every 3 s; the costume learns LumaCue's address from it and answers directly. It has no other effect.
+- **USB diagnostics:** `status` prints the Wi-Fi state (or the last join error in words), `scan` lists the
+  2.4 GHz networks the costume can see with channel and signal.
+
+Tested with suit 1 on a 2.4 GHz WPA2 hotspot: joined, showed online in Show Mode, ARM / START / BLACKOUT over Wi-Fi.
+
+## Fade, wipe, rainbow, pulse, strobe and twinkle LED by LED (6 Dec 2026)
+
+On the ESP32 these six effects now run through the custom-animation engine (built-in code in
+`BUILTIN_ANIMS`, lib/show/animation.ts) with the same maths as the Studio preview, so the
+costume matches the preview LED by LED. Before, they were cut into 250 ms steps of one colour
+per segment (still the case on the Nano bench). A 3.5 min show went from 3,471 cues to 352.
+
+## Custom animations: your own effect code (6 Dec 2026)
+
+Show Studio → **✎ Animations** (or **+ NEW** under *My animations* in the right panel):
+
+1. **Name** the animation and pick an example to start from.
+2. **Write its code**: a few lines of Arduino-style C that run once per LED, about 100 times a second.
+   Read `i n seg t dur x y speed r1 g1 b1 r2 g2 b2`, set `r g b` (0–255). Helpers: `sin cos sqrt pow floor ceil round abs fmod min max clamp wave noise hueR hueG hueB PI`.
+   The code is checked as you type (bad lines turn red) and plays live on the costume's segments.
+3. **Add to timeline**: it becomes a clip like any other; colour 1, colour 2 and speed come from the clip.
+
+The same code goes into `costume.ino` (the `ANIMS` and `ANIM_ARGS` blocks, cue effect `FX_CUSTOM`),
+so the ESP32 lights what the stage preview shows (`tests/animation.test.ts` compares the two).
+The Nano bench costume can't run custom code; it shows colour 1 instead.
+Animations are saved in the show file, so they travel with the show.
 
 ## How the costume firmware is organised (1 Nov 2026)
 
@@ -112,8 +149,14 @@ constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 23, 27, 14, 32, 33, 18, 19, 25, 26, 
   (and 2, 12, 15 with a warning: boot strapping pins). Not offered: 0 (BOOT), 1/3 (USB serial), 6–11 (flash), 34–39 (input only).
   16/17 are used for PSRAM on WROVER boards.
 - The classic ESP32 has **8 RMT LED channels**. With more than 8 strips, FastLED 3.10 reuses channels in turns
-  (its RMT5 worker pool), so it works, but each frame takes longer to send. **Check the frame rate on the bench** with
-  all 11 strips connected.
+  (its RMT5 worker pool), so it works, but each frame takes longer to send.
+  **Use FastLED 3.10.10 or newer.** Measured on a real ESP32 (6 Dec 2026, 10 strips / 296 LEDs): FastLED 3.10.8 leaks
+  ~70 bytes per frame (free memory fell 6-7 KB/s) and the board rebooted after ~36 s of animation; 3.10.10 holds free
+  memory flat (~214 KB). The sketch refuses to compile with 3.10.0-3.10.9.
+  Frame time with 3.10.10: drawing (including custom animations) ~0.8 ms, sending to 10 strips ~8.5 ms of the 10 ms frame.
+- **USB bench commands** (Serial Monitor, 115200, newline): `start [seconds]` plays the show with no radio, `stop`,
+  `status` (state, show time, frame timing, free memory), `test` (lights each segment in turn: the LED check that also
+  runs at boot: A red, B green, C blue, D yellow, E cyan, F magenta, G white, then the colours repeat).
 - At boot the costume prints its wiring on Serial (115200), e.g. `A Hat: 20 LEDs on GPIO 23 (pixels 0-19)`, so you
   can check each strip against the plan.
 - Compiled 5 Dec 2026 with an 11-segment suit and a 3-minute auto-cued show: 982,731 bytes (74 % of flash).

@@ -19,7 +19,7 @@ const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
  * dancer N: that dancer's own costume: the LED count counted on each strip and the pin it is wired to.
  */
 export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: number | null; onDancer?: (d: number | null) => void }) {
-  const { zones: shared, perDancer, brightness, addZone, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
+  const { zones: shared, perDancer, brightness, addZone, addGloves, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
   const dancers = useShowStore((s) => s.project.dancers)
   const own = dancer === null ? null : perDancer[dancer] ?? {}
   // What this costume really has: the shared setup, or this dancer's own counts and pins.
@@ -257,6 +257,7 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
       {dancer !== null && (
         <p className="text-white/30 text-[10px] font-mono mb-4">Segment names, body positions and the brightness cap are shared: change them under ALL DANCERS.</p>
       )}
+      {dancer === null && <GlovesSection zones={zones} onAdd={addGloves} onRemove={deleteZone} />}
       {dancer === null && <>
       <div className="flex gap-2 mb-4">
         <input
@@ -314,6 +315,81 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
           ? `Full white would draw over ${CURRENT_LIMIT_MA} mA: lower the brightness cap or the firmware must limit current.`
           : 'Estimates only (60 mA/LED full white, 20 mA one colour, 80 % of the bank usable). Measure on the bench.'}
       </p>
+    </div>
+  )
+}
+
+const GLOVE_PLACEMENTS: Placement[] = ['glove-l', 'glove-r']
+
+/**
+ * Gloves are planned but not built yet: set each glove's LED count and data pin here,
+ * then add them as two more segments when they are wired.
+ */
+function GlovesSection({ zones, onAdd, onRemove }: {
+  zones: { id: string; name: string; leds: number; placement: Placement; pin?: number }[]
+  onAdd: (left: { leds: number; pin: number }, right: { leds: number; pin: number }) => void
+  onRemove: (id: string) => void
+}) {
+  const gloves = zones.filter((z) => GLOVE_PLACEMENTS.includes(z.placement))
+  const used = new Set(zones.filter((z) => !GLOVE_PLACEMENTS.includes(z.placement)).map((z) => z.pin ?? DEFAULT_PIN))
+  const free = ESP32_LED_PINS.filter((p) => !used.has(p.pin) && !p.caution).map((p) => p.pin)
+  const [left, setLeft] = useState({ leds: 12, pin: free[0] ?? DEFAULT_PIN })
+  const [right, setRight] = useState({ leds: 12, pin: free.find((p) => p !== (free[0] ?? DEFAULT_PIN)) ?? DEFAULT_PIN })
+  const clash = left.pin === right.pin || used.has(left.pin) || used.has(right.pin)
+
+  if (gloves.length) {
+    return (
+      <div className="mb-4 rounded-lg border border-white/10 bg-black/20 px-3 py-2 flex items-center justify-between gap-3">
+        <span className="text-[11px] text-white/60">
+          <b className="text-white/80">Gloves</b> added: {gloves.map((g) => `${g.name} ${g.leds} LEDs on GPIO ${g.pin ?? DEFAULT_PIN}`).join(' · ')}. Edit them in the list above.
+        </span>
+        <button onClick={() => gloves.forEach((g) => onRemove(g.id))} className="shrink-0 text-[10px] font-mono text-red-300/60 hover:text-red-300 underline">
+          remove gloves
+        </button>
+      </div>
+    )
+  }
+  const side = (label: string, v: { leds: number; pin: number }, set: (v: { leds: number; pin: number }) => void) => (
+    <label className="flex items-center gap-2 text-[11px] text-white/60">
+      <span className="w-20">{label}</span>
+      <input
+        type="number" min={1} max={300} value={v.leds}
+        onChange={(e) => set({ ...v, leds: Math.max(1, Math.min(300, Number(e.target.value) || 1)) })}
+        className="w-16 bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-purple-500/50"
+        aria-label={`${label} LED count`}
+      />
+      <span className="text-white/30">LEDs on</span>
+      <select
+        value={v.pin}
+        onChange={(e) => set({ ...v, pin: Number(e.target.value) })}
+        className="w-20 bg-black/40 border border-white/10 rounded-md px-1 py-1 text-white text-xs font-mono focus:outline-none focus:border-purple-500/50"
+        aria-label={`${label} ESP32 data pin`}
+      >
+        {ESP32_LED_PINS.map((p) => (
+          <option key={p.pin} value={p.pin}>GPIO {p.pin}{used.has(p.pin) ? ' (used)' : p.caution ? ' ⚠' : ''}</option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <div className="mb-4 rounded-lg border border-dashed border-white/15 bg-black/20 px-3 py-2">
+      <p className="text-[11px] text-white/70 mb-2">
+        <b>Gloves</b> <span className="text-white/40">(not wired yet)</span>: once the LEDs are on the gloves, count each glove&apos;s LEDs and pick the pin its data wire goes to, then add them.
+      </p>
+      <div className="flex flex-col gap-1.5">
+        {side('Glove left', left, setLeft)}
+        {side('Glove right', right, setRight)}
+      </div>
+      <div className="flex items-center gap-3 mt-2">
+        <button
+          onClick={() => onAdd(left, right)}
+          disabled={clash}
+          className="text-[10px] px-3 py-1 rounded bg-blue-500/20 border border-blue-500/30 text-blue-400 hover:bg-blue-500/30 transition-all font-mono disabled:opacity-40"
+        >
+          + ADD GLOVES
+        </button>
+        {clash && <span className="text-[10px] font-mono text-yellow-300/70">Each glove needs its own free pin</span>}
+      </div>
     </div>
   )
 }

@@ -102,7 +102,7 @@ D=$HOME/.lumacue-arduino && mkdir -p $D
 printf 'board_manager:\n  additional_urls:\n    - https://espressif.github.io/arduino-esp32/package_esp32_index.json\ndirectories:\n  data: %s/data\n  downloads: %s/downloads\n  user: %s/user\nnetwork:\n  connection_timeout: 1800s\n' $D $D $D > $D/arduino-cli.yaml
 arduino-cli --config-file $D/arduino-cli.yaml core update-index
 arduino-cli --config-file $D/arduino-cli.yaml core install esp32:esp32@3.3.12
-arduino-cli --config-file $D/arduino-cli.yaml lib install FastLED@3.10.8
+arduino-cli --config-file $D/arduino-cli.yaml lib install FastLED@3.10.10
 arduino-cli --config-file $D/arduino-cli.yaml compile -b esp32:esp32:esp32 firmware/esp32/costume
 ```
 
@@ -120,7 +120,12 @@ The tests keep the TypeScript twin and the C++ firmware in step: the costume ren
 
 - [ ] First run on real hardware: bench test T1–T12, then a full costume
 - [x] First ESP32 compile (5 Dec 2026, on macOS; see [session report](led-dance-research/session_report_2026-12-05_mac_setup.md))
-- [ ] First ESP32 flash and bench run
+- [x] First ESP32 flash and bench run (6 Dec 2026: suit 1, 8 segments / 696 LEDs, LED check and test show over USB; see [session report](led-dance-research/session_report_2026-12-06_first_flash_wifi.md))
+- [x] First wireless run: suit 1 on a phone hotspot, ARM / START / BLACKOUT from Show Mode, clock within ±5 ms (6 Dec 2026)
+- [x] Custom animations: write your own effect code, run LED by LED on the ESP32
+- [ ] Full light test of suit 1 on battery with the music
+- [ ] Gloves on suit 1 (Costume setup → Gloves)
+- [ ] Suit 2, then both suits together
 - [ ] Live show with about 10 dancers (December 2026), then a demo video
 - [x] Desktop app for Windows, Linux and macOS (v0.2.0)
 - [ ] [PoseCue](https://github.com/aswinsamuel-codes/PoseCue): film a dancer and generate cues from their moves

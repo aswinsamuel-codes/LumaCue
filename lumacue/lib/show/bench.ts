@@ -17,8 +17,21 @@ import type { ZoneShape } from '@/lib/show/body'
 import { bandLevel, blend, canvasCoord, toCanvas } from '@/lib/show/canvas'
 import { segmentPins } from '@/lib/show/esp32-pins'
 import type { CanvasEffect } from '@/lib/show/canvas'
+import { animTable, BUILTIN_ANIMS, compileAnimation } from '@/lib/show/animation'
+import type { BuiltinEffect } from '@/lib/show/animation'
+import type { AnimInput } from '@/lib/show/animation'
 
-export type BenchFx = 'FX_OFF' | 'FX_SOLID' | 'FX_FLASH' | 'FX_CHASE' | 'FX_RISE' | 'FX_SWEEP' | 'FX_RIPPLE'
+export type BenchFx = 'FX_OFF' | 'FX_SOLID' | 'FX_FLASH' | 'FX_CHASE' | 'FX_RISE' | 'FX_SWEEP' | 'FX_RIPPLE' | 'FX_CUSTOM'
+
+/** A custom-animation cue's extra settings (ESP32: a row of ANIM_ARGS[], param = its row). */
+export interface BenchCustom {
+  anim: number                       // index in the show's animations
+  code: string                       // the animation's code (for the preview and the fingerprint)
+  c2: [number, number, number]       // colour 2
+  speed: number                      // 0–100
+  offsetMs: number                   // where this piece starts within the clip (long clips are split)
+  clipMs: number                     // the whole clip's length
+}
 
 const CANVAS_FX: Record<CanvasEffect, BenchFx> = { rise: 'FX_RISE', sweep: 'FX_SWEEP', ripple: 'FX_RIPPLE' }
 const FX_CANVAS: Partial<Record<BenchFx, CanvasEffect>> = { FX_RISE: 'rise', FX_SWEEP: 'sweep', FX_RIPPLE: 'ripple' }
@@ -36,6 +49,7 @@ export interface BenchCue {
   source: 'all' | 'own'
   effect: EffectId     // the editor effect this cue came from
   section?: string     // set on the OFF cues that keep a section's zones dark
+  custom?: BenchCustom // FX_CUSTOM only
 }
 
 export interface BenchCompileResult {
@@ -145,6 +159,21 @@ function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number
     const steps = (from: number, to: number, fn: (t0: number, t1: number) => void) => {
       for (let t = from; t < to; t += stepMs) fn(t, Math.min(to, t + stepMs))
     }
+    // A cue that runs animation k of animTable() LED by LED (ESP32 only).
+    const pushAnim = (k: number) => {
+      const code = animTable(project.animations)[k].code
+      for (let t = start; t < end; t += MAX_DURATION) {
+        cues.push({
+          startMs: t, durationMs: Math.min(end - t, MAX_DURATION), zoneMask: mask, fx: 'FX_CUSTOM', r: rgb[0], g: rgb[1], b: rgb[2], param: 0, source, effect: c.effect,
+          custom: { anim: k, code, c2: hexToRgb(c.color2), speed: Math.round(c.speed), offsetMs: t - start, clipMs: Math.round(c.durationMs) },
+        })
+      }
+    }
+    // The ESP32 strip plays these effects LED by LED, exactly like the preview.
+    if (board === 'esp32' && output === 'strip' && c.effect in BUILTIN_ANIMS) {
+      pushAnim((project.animations ?? []).length + Object.keys(BUILTIN_ANIMS).indexOf(c.effect as BuiltinEffect))
+      continue
+    }
 
     switch (c.effect) {
       case 'solid': push(start, end, mask, 'FX_SOLID', rgb); break
@@ -195,6 +224,17 @@ function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number
         // The firmware moves the band by each LED's position (PIX_POS), like the preview.
         push(start, end, mask, CANVAS_FX[c.effect], rgb, lapMs(c.speed))
         break
+      case 'custom': {
+        const k = (project.animations ?? []).findIndex((a) => a.id === c.anim)
+        if (k < 0) { notes.add(`A custom clip at ${(c.startMs / 1000).toFixed(1)} s uses an animation that no longer exists, so it was skipped.`); break }
+        if (board === 'nano') {
+          push(start, end, mask, 'FX_SOLID', rgb)
+          notes.add('Custom animations run on the ESP32 costume only; the Nano bench shows colour 1 instead.')
+          break
+        }
+        pushAnim(k)
+        break
+      }
       case 'rainbow': {
         const hz = speedHz(c.speed)
         steps(start, end, (t0, t1) => {
@@ -217,6 +257,10 @@ function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number
       cues.push({ startMs: t, durationMs: Math.min(end - t, MAX_DURATION), zoneMask: mask, fx: 'FX_OFF', r: 0, g: 0, b: 0, param: 0, source: 'all', effect: 'blackout', section: s.name })
     }
   }
+
+  // Each custom cue points at its own ANIM_ARGS row.
+  let row = 0
+  for (const c of cues) if (c.fx === 'FX_CUSTOM') c.param = row++
 
   return { cues, notes: [...notes] }
 }
@@ -307,6 +351,9 @@ export function benchPositions(output: BenchOutput, zones: BenchZone[] = [], boa
   return out
 }
 
+const customIn: AnimInput = { i: 0, n: 0, seg: 0, t: 0, dur: 0, x: 0, y: 0, speed: 0, c1: [0, 0, 0], c2: [0, 0, 0] }
+const customRgb = [0, 0, 0]
+
 /**
  * Port of render()/applyCue() in test_costume.ino. Writes RGB per pixel into
  * `out` (pixels × 3). zoneLeds = the strip's zone sizes, as in the firmware;
@@ -334,6 +381,25 @@ export function renderBench(cues: BenchCue[], t: number, output: BenchOutput, ou
         if (!inMask(i, c.zoneMask)) continue
         const k = bandLevel(t - c.startMs, c.param, canvasCoord(canvas, pos[i * 2], pos[i * 2 + 1]))
         set(i, blend(out[i * 3], c.r, k), blend(out[i * 3 + 1], c.g, k), blend(out[i * 3 + 2], c.b, k))
+      }
+      continue
+    }
+    if (c.fx === 'FX_CUSTOM') {
+      // Same inputs as the firmware's applyCustom(): LED index within its segment, body position, clip time.
+      const fn = c.custom ? compileAnimation(c.custom.code) : null
+      if (!fn || !c.custom) continue
+      const sizes = output === '5mm' ? [1, 1, 1] : benchZoneLeds(zoneLeds, board)
+      const firsts = sizes.map((_, z) => sizes.slice(0, z).reduce((a, b) => a + b, 0))
+      customIn.t = t - c.startMs + c.custom.offsetMs; customIn.dur = c.custom.clipMs; customIn.speed = c.custom.speed
+      customIn.c1 = [c.r, c.g, c.b]; customIn.c2 = c.custom.c2
+      for (let i = 0; i < n; i++) {
+        if (!inMask(i, c.zoneMask)) continue
+        const z = zoneOf[i]
+        customIn.i = i - firsts[z]; customIn.n = sizes[z]; customIn.seg = z
+        customIn.x = pos ? pos[i * 2] : 128; customIn.y = pos ? pos[i * 2 + 1] : 128
+        customRgb[0] = out[i * 3]; customRgb[1] = out[i * 3 + 1]; customRgb[2] = out[i * 3 + 2]
+        fn(customIn, customRgb)
+        set(i, customRgb[0], customRgb[1], customRgb[2])
       }
       continue
     }
@@ -493,8 +559,11 @@ export function benchFingerprint(project: ShowProject, zoneIds: string[], dancer
     : ''
   const settings = !hw ? '' : board + (hw.output === '5mm' ? '5mm|' : `strip:${sizes.join(',')}:${Math.round(hw.brightnessPct)}|${pins}`)
     // Body positions only matter to the costume when it plays a canvas effect.
-    + (hw.shapes?.length && cues.some((c) => FX_CANVAS[c.fx]) ? `pos:${Array.from(benchPositions(hw.output, hw.shapes, b)).join(',')}|` : '')
-  const text = `${settings}${Math.round(project.lengthMs)}|` + cues.map((c) => `${c.startMs},${c.durationMs},${c.zoneMask},${c.fx},${c.r},${c.g},${c.b},${c.param}`).join(';')
+    + (hw.shapes?.length && cues.some((c) => FX_CANVAS[c.fx] || c.custom) ? `pos:${Array.from(benchPositions(hw.output, hw.shapes, b)).join(',')}|` : '')
+  const text = `${settings}${Math.round(project.lengthMs)}|` + cues.map((c) => `${c.startMs},${c.durationMs},${c.zoneMask},${c.fx},${c.r},${c.g},${c.b},${c.param}`
+      + (c.custom ? `,${c.custom.anim},${c.custom.c2.join(',')},${c.custom.speed},${c.custom.offsetMs},${c.custom.clipMs}` : '')).join(';')
+    // The code of every animation the costume carries.
+    + (cues.some((c) => c.custom) ? '|' + (project.animations ?? []).map((a) => a.code).join('\u0000') : '')
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
   return (h >>> 0).toString(16).padStart(8, '0')

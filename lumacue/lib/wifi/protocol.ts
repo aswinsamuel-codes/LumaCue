@@ -9,8 +9,8 @@ export const PROTO_VERSION = 1
 export const COSTUME_PORT = 4210
 export const APP_PORT = 4211
 
-export const PKT = { ARM: 1, START: 2, BEACON: 3, BLACKOUT: 4, HELLO: 5 } as const
-export type PacketType = typeof PKT.ARM | typeof PKT.START | typeof PKT.BEACON | typeof PKT.BLACKOUT
+export const PKT = { ARM: 1, START: 2, BEACON: 3, BLACKOUT: 4, HELLO: 5, DISCOVER: 6 } as const
+export type PacketType = typeof PKT.ARM | typeof PKT.START | typeof PKT.BEACON | typeof PKT.BLACKOUT | typeof PKT.DISCOVER
 
 export const PACKET_SIZE = 10
 export const HELLO_SIZE = 12

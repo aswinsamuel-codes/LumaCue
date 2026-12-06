@@ -247,6 +247,7 @@ void correctClock(const Packet& p) {
 
 void onPacket(const Packet& p) {
   if (p.magic != LUMACUE_MAGIC || p.version != LUMACUE_PROTO_VERSION) return;
+  if (p.type == PKT_DISCOVER) return;  // only tells us LumaCue's address (learned when it arrived)
 
   packetsRx++;
   if (haveSeq) packetsDropped += (uint8_t)(p.seq - lastSeq - 1);  // approximate; resets if the base reboots

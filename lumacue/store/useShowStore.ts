@@ -3,6 +3,8 @@ import { ALL_DANCERS, makeId, parseShowProject, starterProject } from '@/lib/sho
 import type { Clip, EffectId, ShowProject, ShowSection } from '@/lib/show/model'
 import { spreadAcrossDancers } from '@/lib/show/spread'
 import type { SpreadOrder } from '@/lib/show/spread'
+import type { CustomAnimation } from '@/lib/show/animation'
+import { MAX_ANIMATIONS, MAX_NAME_LENGTH } from '@/lib/show/animation'
 
 /** What undo/redo restores: the clips and the sections. */
 interface Snapshot {
@@ -55,12 +57,20 @@ interface ShowState {
 
   selectClip: (id: string | null) => void
   selectTrack: (track: number) => void
-  addClip: (track: number, startMs: number, effect?: EffectId) => void
+  /** anim: the custom animation to play (effect 'custom'). */
+  addClip: (track: number, startMs: number, effect?: EffectId, anim?: string) => void
+  /** New custom animation; returns its id, or null if the show already has the most allowed. */
+  addAnimation: (name: string, code: string) => string | null
+  updateAnimation: (id: string, patch: Partial<Omit<CustomAnimation, 'id'>>) => void
+  /** Removes the animation and the clips that play it (one undo step for the clips). */
+  deleteAnimation: (id: string) => void
   updateClip: (id: string, patch: Partial<Omit<Clip, 'id'>>) => void
   deleteClip: (id: string) => void
   duplicateClip: (id: string) => void
   setProject: (patch: Partial<Omit<ShowProject, 'version' | 'clips'>>) => void
   replaceProject: (project: ShowProject) => void
+  /** Swap the project without clearing undo (used when only show-level settings change). */
+  replaceProjectKeepHistory: (project: ShowProject) => void
   /** Adds generated clips as one undo step, optionally replacing everything. */
   applyClips: (clips: Clip[], replace: boolean) => void
   /** Replace a clip with a staggered copy on every dancer's track (one undo step). */
@@ -121,29 +131,61 @@ export const useShowStore = create<ShowState>((set, get) => {
 
     selectTrack: (track) => set({ selectedTrack: track }),
 
-    addClip: (track, startMs, effect) => {
-      get().checkpoint()
+    addClip: (track, startMs, effect, anim) => {
       const { lastEffect, lastColor, project } = get()
+      const fx = effect ?? lastEffect
+      if (fx === 'custom' && !project.animations?.some((a) => a.id === anim)) return
+      get().checkpoint()
       const durationMs = 2000
       const clip: Clip = {
         id: makeId(),
         track,
         startMs: Math.max(0, Math.min(startMs, project.lengthMs - 100)),
         durationMs: Math.min(durationMs, project.lengthMs - Math.max(0, startMs)) || durationMs,
-        effect: effect ?? lastEffect,
+        effect: fx,
         color: lastColor,
-        color2: '#000000',
+        color2: fx === 'custom' ? '#00E5FF' : '#000000',
         zones: [],
         speed: 50,
+        ...(fx === 'custom' ? { anim } : {}),
       }
-      commit([...project.clips, clip], { selectedClipId: clip.id, selectedTrack: track, lastEffect: clip.effect })
+      // A custom clip needs its animation, so "last effect" stays a built-in one.
+      commit([...project.clips, clip], { selectedClipId: clip.id, selectedTrack: track, ...(fx === 'custom' ? {} : { lastEffect: fx }) })
+    },
+
+    addAnimation: (name, code) => {
+      const { project } = get()
+      const anims = project.animations ?? []
+      if (anims.length >= MAX_ANIMATIONS) return null
+      const id = makeId()
+      get().setProject({ animations: [...anims, { id, name: name.trim().slice(0, MAX_NAME_LENGTH) || 'Animation', code }] })
+      return id
+    },
+
+    updateAnimation: (id, patch) => {
+      const anims = (get().project.animations ?? []).map((a) => (a.id === id
+        ? { ...a, ...patch, ...(patch.name !== undefined ? { name: patch.name.slice(0, MAX_NAME_LENGTH) } : {}) }
+        : a))
+      get().setProject({ animations: anims })
+    },
+
+    deleteAnimation: (id) => {
+      const { project } = get()
+      if (project.clips.some((c) => c.anim === id)) {
+        get().checkpoint()
+        commit(project.clips.filter((c) => c.anim !== id), { selectedClipId: null })
+      }
+      const anims = (get().project.animations ?? []).filter((a) => a.id !== id)
+      const { animations: _old, ...rest } = get().project
+      void _old
+      get().replaceProjectKeepHistory(anims.length ? { ...rest, animations: anims } : rest)
     },
 
     updateClip: (id, patch) => {
       const clips = get().project.clips.map((c) => (c.id === id ? { ...c, ...patch } : c))
       const extra: Partial<ShowState> = {}
       if (patch.color) extra.lastColor = patch.color
-      if (patch.effect) extra.lastEffect = patch.effect
+      if (patch.effect && patch.effect !== 'custom') extra.lastEffect = patch.effect
       if (patch.track !== undefined && id === get().selectedClipId) extra.selectedTrack = patch.track
       commit(clips, extra)
     },
@@ -179,6 +221,11 @@ export const useShowStore = create<ShowState>((set, get) => {
     applyClips: (clips, replace) => {
       get().checkpoint()
       commit(replace ? clips : [...get().project.clips, ...clips], { selectedClipId: null })
+    },
+
+    replaceProjectKeepHistory: (project) => {
+      set({ project })
+      saveSoon(project)
     },
 
     replaceProject: (project) => {

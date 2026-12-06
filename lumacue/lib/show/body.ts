@@ -10,7 +10,7 @@ export type Placement =
   | 'arms' | 'chest' | 'legs' | 'head' | 'belt' | 'hands'
   // One side each, for costumes with a strip per limb. Left/right = the dancer's own
   // (the dancer's left is on the audience's right, x > 50 in the front view).
-  | 'hat' | 'body-l' | 'body-r' | 'arm-l' | 'arm-r' | 'glove-l' | 'glove-r' | 'leg-l' | 'leg-r' | 'shoe-l' | 'shoe-r'
+  | 'hat' | 'body-l' | 'body-r' | 'arm-l' | 'arm-r' | 'glove-l' | 'glove-r' | 'leg-l' | 'leg-r' | 'shoe-l' | 'shoe-r' | 'top-l' | 'top-r'
   | 'custom'
 
 /** A point on the figure. `back` = on the back of the body (x still as seen from the front). */
@@ -56,6 +56,9 @@ export const PLACEMENTS: { id: Exclude<Placement, 'custom'>; label: string; path
   { id: 'body-r', label: 'Body, right half', paths: [[p(44, 44), p(40, 74), p(42, 106)]] },
   { id: 'arm-l', label: 'Arm, left', paths: [[p(66, 45), p(78, 78), p(85, 104)]] },
   { id: 'arm-r', label: 'Arm, right', paths: [[p(34, 45), p(22, 78), p(15, 104)]] },
+  // Shirt half and its sleeve as one strip: up the body from the waist, over the shoulder, down the arm.
+  { id: 'top-l', label: 'Top, left (body + sleeve)', paths: [[p(58, 106), p(60, 74), p(56, 44), p(66, 45), p(78, 78), p(85, 104)]] },
+  { id: 'top-r', label: 'Top, right (body + sleeve)', paths: [[p(42, 106), p(40, 74), p(44, 44), p(34, 45), p(22, 78), p(15, 104)]] },
   { id: 'glove-l', label: 'Glove, left', paths: [circle(87, 113, 5, 12)] },
   { id: 'glove-r', label: 'Glove, right', paths: [circle(13, 113, 5, 12)] },
   { id: 'leg-l', label: 'Leg, left', paths: [[p(56, 112), p(59, 152), p(61, 186)]] },

@@ -12,6 +12,7 @@ import Inspector from '@/components/timeline/Inspector'
 import CostumeSetupDialog from '@/components/timeline/CostumeSetupDialog'
 import AutoCueDialog from '@/components/timeline/AutoCueDialog'
 import SectionsDialog from '@/components/timeline/SectionsDialog'
+import AnimationsDialog, { useAnimationsDialog } from '@/components/timeline/AnimationsDialog'
 import RehearsalVideo from '@/components/timeline/RehearsalVideo'
 import { buildLayout } from '@/lib/show/body'
 import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
@@ -292,6 +293,13 @@ export default function TimelineView({ active }: { active: boolean }) {
         >
           § Sections{project.sections?.length ? ` (${project.sections.length})` : ''}
         </button>
+        <button
+          className={project.animations?.length ? btnOn : btnIdle}
+          onClick={() => useAnimationsDialog.getState().show()}
+          title="Your own animations: name one, write its code, add it to the timeline"
+        >
+          ✎ Animations{project.animations?.length ? ` (${project.animations.length})` : ''}
+        </button>
         <input ref={audioInput} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadAudio(f); e.target.value = '' }} />
 
         <div className="ml-auto flex gap-1.5">
@@ -335,6 +343,7 @@ export default function TimelineView({ active }: { active: boolean }) {
         onSeek={pb.seek}
       />
 
+      <AnimationsDialog timeMs={pb.timeMs} />
       {sectionsOpen && <SectionsDialog timeMs={pb.timeMs} onClose={() => setSectionsOpen(false)} onSeek={pb.seek} />}
 
       {autoOpen && peaks && (

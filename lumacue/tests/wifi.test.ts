@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { APP_PORT, COSTUME_PORT, decodeHello, decodePacket, encodeHello, encodePacket, HELLO_SIZE, PACKET_SIZE, PKT } from '@/lib/wifi/protocol'
 import type { Packet } from '@/lib/wifi/protocol'
-import { WifiBase } from '@/lib/wifi/wifi-base'
+import { subnetHosts, WifiBase } from '@/lib/wifi/wifi-base'
 import { isLocalHost, isSameOrigin, WIFI_COMMANDS, wifiLinkEnabled } from '@/lib/wifi/guard'
 import { buildFirmware, buildFirmwareForAll, checkWifi } from '@/lib/show/firmware-bundle'
 import { benchFingerprint } from '@/lib/show/bench'
@@ -53,13 +53,13 @@ describe('LumaCue as the base station over UDP', () => {
   const open: { close: () => unknown }[] = []
   afterEach(async () => { for (const x of open.splice(0)) await x.close() })
 
-  async function setup() {
+  async function setup(discover: string[] = []) {
     const costume = dgram.createSocket('udp4')
     await new Promise<void>((r) => costume.bind(0, '127.0.0.1', () => r()))
     open.push({ close: () => new Promise<void>((r) => costume.close(() => r())) })
     const got: Packet[] = []
     costume.on('message', (m) => { const p = decodePacket(new Uint8Array(m)); if (p) got.push(p) })
-    const base = new WifiBase({ appPort: 0, costumePort: costume.address().port, broadcast: [], beaconMs: 50, offlineMs: 400 })
+    const base = new WifiBase({ appPort: 0, costumePort: costume.address().port, broadcast: [], discover, discoverMs: 40, beaconMs: 50, offlineMs: 400 })
     const lines: string[] = []
     base.subscribe((l) => lines.push(l))
     await base.open(2000)
@@ -103,6 +103,22 @@ describe('LumaCue as the base station over UDP', () => {
     // Every packet numbered, like the base station (costumes count drops from seq).
     expect(got.map((p) => p.seq)).toEqual(got.map((_, i) => i))
     expect(lines).toEqual(expect.arrayContaining(['ARM sent for show 1 to 1 costume', 'START run 1', 'BLACKOUT sent']))
+  })
+
+  it('sends DISCOVER straight to each address until a costume says hello (hotspots drop broadcasts)', async () => {
+    const { got, hello } = await setup(['127.0.0.1'])
+    await wait(130)
+    const before = got.filter((p) => p.type === PKT.DISCOVER).length
+    expect(before).toBeGreaterThanOrEqual(2)
+    expect(got.every((p) => p.seq === 0)).toBe(true)   // DISCOVER uses no sequence numbers
+    hello()
+    await wait(130)
+    expect(got.filter((p) => p.type === PKT.DISCOVER).length).toBeLessThanOrEqual(before + 1)
+  })
+
+  it('finds every host address of a small network', () => {
+    const hosts = subnetHosts()
+    expect(hosts.every((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h))).toBe(true)
   })
 
   it('answers like the base station: status, music sync, start from a point, show end', async () => {

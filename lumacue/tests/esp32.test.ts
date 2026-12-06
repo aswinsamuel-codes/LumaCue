@@ -34,9 +34,11 @@ describe('ESP32 firmware shares the bench rules (so the preview and simulator ap
     // uint8_t / uint16_t are the only difference allowed: the ESP32 counts pixels and zone bits in 16 bits.
     const norm = (code: string) => code.replace(/\buint(8|16)_t\b/g, 'uintN_t')
     expect(norm(fn(espCostume, 'uint8_t canvasCoord(uint8_t fx, uint16_t i) {'))).toBe(norm(fn(benchCostume, 'uint8_t canvasCoord(uint8_t fx, uint8_t i) {')))
-    for (const sig of ['void applyCue(const Cue& c, uint32_t t) {', 'void render() {']) {
-      expect(norm(fn(espCostume, sig))).toBe(norm(fn(benchCostume, sig)))
-    }
+    // The ESP32's applyCue() first hands FX_CUSTOM cues (custom animations) to applyCustom(); the rest is the bench's.
+    const custom = '  if (c.effect == FX_CUSTOM) { applyCustom(c, t); return; }\n'
+    expect(fn(espCostume, 'void applyCue(const Cue& c, uint32_t t) {')).toContain(custom)
+    expect(norm(fn(espCostume, 'void applyCue(const Cue& c, uint32_t t) {').replace(custom, ''))).toBe(norm(fn(benchCostume, 'void applyCue(const Cue& c, uint32_t t) {')))
+    expect(norm(fn(espCostume, 'void render() {'))).toBe(norm(fn(benchCostume, 'void render() {')))
     // Zone of each pixel: a table built from ZONE_LEDS, in segment order like the bench's A, B, C.
     expect(fn(espCostume, 'void buildZoneTable() {')).toContain('ZONE_OF[i++] = z;')
   })

@@ -60,6 +60,8 @@ interface CostumeState {
   running: boolean
   beaconsOn: boolean
   addZone: (name: string, leds: number) => void
+  /** Add the left and right glove strips at the end of the segment list (each its own pin). */
+  addGloves: (left: { leds: number; pin: number }, right: { leds: number; pin: number }) => void
   updateZone: (id: string, patch: Partial<Omit<CostumeZone, 'id'>>) => void
   deleteZone: (id: string) => void
   /** Replace every zone, e.g. from a costume template (each dancer's own values are cleared unless given). */
@@ -250,6 +252,15 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     const placement = PLACEMENTS.find((pl) => !used.has(pl.id))?.id ?? 'belt'
     set((s) => ({ zones: [...s.zones, { id: makeId(), name, leds, placement }] }))
     log('ACTION', `${name} added (${leds} LEDs)`)
+  },
+
+  addGloves: (left, right) => {
+    const gloves: CostumeZone[] = [
+      { id: makeId(), name: 'Glove left', leds: left.leds, placement: 'glove-l', pin: left.pin },
+      { id: makeId(), name: 'Glove right', leds: right.leds, placement: 'glove-r', pin: right.pin },
+    ]
+    set((s) => ({ zones: [...s.zones, ...gloves] }))
+    log('ACTION', `Gloves added: left ${left.leds} LEDs on GPIO ${left.pin}, right ${right.leds} LEDs on GPIO ${right.pin}`)
   },
 
   updateZone: (id, patch) => {

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef } from 'react'
-import { ALL_DANCERS, EFFECT_BY_ID, formatShowTime, trackLabel } from '@/lib/show/model'
+import { ALL_DANCERS, EFFECT_BY_ID, clipLabel, formatShowTime, trackLabel } from '@/lib/show/model'
 import type { Clip } from '@/lib/show/model'
 import type { AudioAnalysis } from '@/lib/show/analyze'
 import { useShowStore } from '@/store/useShowStore'
@@ -47,6 +47,7 @@ function tickStep(pxPerSec: number) {
 function clipBackground(c: Clip) {
   if (c.effect === 'rainbow') return 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'
   if (c.effect === 'blackout') return 'repeating-linear-gradient(45deg,#1a1a1a 0 6px,#262626 6px 12px)'
+  if (c.effect === 'custom') return `repeating-linear-gradient(135deg,${c.color} 0 6px,${c.color2} 6px 12px)`
   if (c.effect === 'fade') return `linear-gradient(90deg,${c.color},${c.color2})`
   if (c.effect === 'strobe') return `repeating-linear-gradient(90deg,${c.color} 0 5px,#111 5px 10px)`
   if (c.effect === 'wipe') return `linear-gradient(90deg,#111,${c.color})`
@@ -245,10 +246,10 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
                     onDoubleClick={(e) => e.stopPropagation()}
                     className={`absolute top-1 bottom-1 rounded-md overflow-hidden cursor-grab active:cursor-grabbing ${c.id === selectedClipId ? 'ring-2 ring-white z-10' : 'ring-1 ring-black/60'}`}
                     style={{ left: c.startMs * pps, width: Math.max(4, c.durationMs * pps), background: clipBackground(c) }}
-                    title={`${EFFECT_BY_ID[c.effect].label} · ${(c.durationMs / 1000).toFixed(1)} s`}
+                    title={`${clipLabel(c, project)} · ${(c.durationMs / 1000).toFixed(1)} s`}
                   >
                     <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-white whitespace-nowrap [text-shadow:0_0_3px_#000,0_0_2px_#000] pointer-events-none">
-                      {EFFECT_BY_ID[c.effect].short} {(c.durationMs / 1000).toFixed(1)}s
+                      {c.effect === 'custom' ? clipLabel(c, project) : EFFECT_BY_ID[c.effect].short} {(c.durationMs / 1000).toFixed(1)}s
                     </span>
                     <div data-handle="l" className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/50" />
                     <div data-handle="r" className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/50" />

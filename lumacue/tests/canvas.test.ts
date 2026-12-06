@@ -22,7 +22,10 @@ const ARMS_CHEST_LEGS = [{ leds: 20, placement: 'arms' as const }, { leds: 20, p
 describe('canvas effects: firmware contract', () => {
   it('both costume sketches have the effects, band width and centre of lib/show/canvas.ts', () => {
     for (const ino of [benchIno, espIno]) {
-      expect(ino).toContain('enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE };')
+      // The ESP32 adds FX_CUSTOM (custom animations) at the end, so the shared numbers stay the same.
+      expect(ino).toContain(ino === espIno
+        ? 'enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE, FX_CUSTOM };'
+        : 'enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE };')
       expect(ino).toContain(`const int16_t BAND_W = ${BAND_W};`)
       expect(ino).toContain('if (fx == FX_RISE) return 255 - y;')
       expect(ino).toContain('if (fx == FX_SWEEP) return x;')

@@ -2,7 +2,7 @@
  * Cue sheet for rehearsals: every clip in show order with its section, as CSV
  * (opens in Excel / Google Sheets, prints on paper for the dancers).
  */
-import { ALL_DANCERS, EFFECT_BY_ID, formatShowTime } from '@/lib/show/model'
+import { ALL_DANCERS, EFFECT_BY_ID, clipLabel, formatShowTime } from '@/lib/show/model'
 import type { ShowProject } from '@/lib/show/model'
 
 export interface CueSheetZone {
@@ -32,7 +32,7 @@ export function cueSheetCsv(project: ShowProject, zones: CueSheetZone[]): string
         formatShowTime(Math.min(project.lengthMs, c.startMs + c.durationMs)),
         sectionAt(c.startMs),
         c.track === ALL_DANCERS ? 'All dancers' : `Dancer ${c.track + 1}`,
-        effect?.label ?? c.effect,
+        c.effect === 'custom' ? clipLabel(c, project) : effect?.label ?? c.effect,
         effect?.noColor ? '' : effect?.usesColor2 ? `${c.color} → ${c.color2}` : c.color,
         c.zones.length ? c.zones.map((z) => zoneName.get(z) ?? z).join(' + ') : 'Whole costume',
       ]

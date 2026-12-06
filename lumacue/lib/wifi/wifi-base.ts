@@ -22,6 +22,9 @@ export interface WifiBaseOptions {
   costumePort?: number             // where costumes listen (default 4210)
   /** Broadcast addresses for ARM / BLACKOUT copies; default: every IPv4 network of this computer. [] = none. */
   broadcast?: string[]
+  /** Addresses to send DISCOVER to when no costume is online; default: every host on this computer's networks. [] = none. */
+  discover?: string[]
+  discoverMs?: number
   showId?: number
   now?: () => number
   beaconMs?: number
@@ -44,6 +47,28 @@ export function subnetBroadcasts(): string[] {
   return [...out]
 }
 
+/**
+ * Every host address of each IPv4 network this computer is on (networks of up to 1024 addresses).
+ * Phone hotspots often drop broadcasts between devices, so a costume never hears LumaCue's
+ * broadcast; a packet sent straight to each address reaches it, and it answers to the sender.
+ */
+export function subnetHosts(): string[] {
+  const out: string[] = []
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list ?? []) {
+      if (a.family !== 'IPv4' || a.internal || !a.netmask) continue
+      const toInt = (q: string) => q.split('.').reduce((n, o) => n * 256 + Number(o), 0)
+      const ip = toInt(a.address), mask = toInt(a.netmask)
+      const net = ip - (ip % (2 ** 32 - mask)), size = 2 ** 32 - mask
+      if (size > 1024 || size < 4) continue
+      for (let h = net + 1; h < net + size - 1; h++) {
+        if (h !== ip) out.push([24, 16, 8, 0].map((s) => Math.floor(h / 2 ** s) % 256).join('.'))
+      }
+    }
+  }
+  return out
+}
+
 interface Known extends Hello {
   ip: string
   lastSeen: number
@@ -61,15 +86,18 @@ export class WifiBase {
   private seq = 0
   private runStart = 0
   private lastBeacon = 0
+  private lastDiscover = -Infinity
   private showLengthMs = 30000
   private timer: ReturnType<typeof setInterval> | null = null
-  private readonly o: Required<Omit<WifiBaseOptions, 'broadcast'>> & { broadcast: string[] | null }
+  private readonly o: Required<Omit<WifiBaseOptions, 'broadcast' | 'discover'>> & { broadcast: string[] | null; discover: string[] | null }
 
   constructor(opts: WifiBaseOptions = {}) {
     this.o = {
       appPort: opts.appPort ?? APP_PORT,
       costumePort: opts.costumePort ?? COSTUME_PORT,
       broadcast: opts.broadcast ?? null,
+      discover: opts.discover ?? null,
+      discoverMs: opts.discoverMs ?? 3000,
       showId: opts.showId ?? 1,
       now: opts.now ?? (() => performance.now()),
       beaconMs: opts.beaconMs ?? 250,
@@ -145,8 +173,9 @@ export class WifiBase {
     else if (prev.ip !== ip) this.say(`costume ${h.dancer} moved to ip=${ip}`)
   }
 
-  private sendTo(ip: string, type: PacketType, showMs: number) {
-    this.sock?.send(encodePacket({ type, showId: this.o.showId, runId: this.runId, seq: this.seq++, showMs }), this.o.costumePort, ip)
+  private sendTo(ip: string, type: PacketType, showMs: number, countSeq = true) {
+    // DISCOVER doesn't take a sequence number, so costumes don't count it as a lost command.
+    this.sock?.send(encodePacket({ type, showId: this.o.showId, runId: this.runId, seq: countSeq ? this.seq++ : this.seq, showMs }), this.o.costumePort, ip)
   }
 
   /** Unicast to every costume heard from recently. */
@@ -202,6 +231,12 @@ export class WifiBase {
 
   private loop() {
     const now = this.now()
+    // Until a costume has said hello (and not mid-show, to keep the air clear), tell every
+    // address where LumaCue is: works on hotspots that drop the costumes' broadcast hellos.
+    if (!this.running && this.online() === 0 && now - this.lastDiscover >= this.o.discoverMs) {
+      this.lastDiscover = now
+      for (const ip of this.o.discover ?? subnetHosts()) this.sendTo(ip, PKT.DISCOVER, 0, false)
+    }
     for (const c of this.costumes.values()) {
       if (!c.offlineSaid && now - c.lastSeen >= this.o.offlineMs) {
         c.offlineSaid = true
@@ -227,6 +262,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** One Wi-Fi base per server process (kept across dev hot reloads). */
 export function wifiBase(): WifiBase {
   const g = globalThis as unknown as { __lumacueWifiBase?: WifiBase }
+  // After a code change in dev the kept instance is of the old class: close it and start fresh.
+  if (g.__lumacueWifiBase && !(g.__lumacueWifiBase instanceof WifiBase)) {
+    void (g.__lumacueWifiBase as { close?: () => Promise<void> }).close?.()
+    g.__lumacueWifiBase = undefined
+  }
   g.__lumacueWifiBase ??= new WifiBase()
   return g.__lumacueWifiBase
 }

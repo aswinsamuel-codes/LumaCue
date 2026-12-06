@@ -71,4 +71,19 @@ export const COSTUME_TEMPLATES: CostumeTemplate[] = [
       { id: 'k', name: 'Shoe right', leds: 15, placement: 'shoe-r', pin: 22 },
     ],
   },
+  {
+    id: 'led-suit-belt',
+    label: 'LED suit · no gloves, with belt',
+    hint: 'ESP32 suit, 8 strips each on its own GPIO pin: hat, top left and top right (shirt half and sleeve as one strip), belt, pants and shoes. No gloves yet (add them later on free pins such as GPIO 4 and 5). Set each LED count after measuring the strips',
+    zones: [
+      { id: 'a', name: 'Hat', leds: 20, placement: 'hat', pin: 23 },
+      { id: 'b', name: 'Top left', leds: 65, placement: 'top-l', pin: 27 },
+      { id: 'c', name: 'Top right', leds: 65, placement: 'top-r', pin: 14 },
+      { id: 'd', name: 'Belt', leds: 16, placement: 'belt', pin: 18 },
+      { id: 'e', name: 'Pants left', leds: 50, placement: 'leg-l', pin: 25 },
+      { id: 'f', name: 'Pants right', leds: 50, placement: 'leg-r', pin: 26 },
+      { id: 'g', name: 'Shoe left', leds: 15, placement: 'shoe-l', pin: 21 },
+      { id: 'h', name: 'Shoe right', leds: 15, placement: 'shoe-r', pin: 22 },
+    ],
+  },
 ]

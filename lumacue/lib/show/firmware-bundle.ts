@@ -8,6 +8,8 @@ import { benchPositions, benchZoneLeds } from '@/lib/show/bench'
 import type { Board } from '@/lib/show/bench'
 import type { ZoneShape } from '@/lib/show/body'
 import { checkPins, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
+import { compileBenchCues } from '@/lib/show/bench'
+import { animsBlock, animTable, checkAnimation } from '@/lib/show/animation'
 
 export interface FirmwareTemplates {
   baseIno: string
@@ -31,6 +33,8 @@ const OUTPUT_MODE = /#define OUTPUT_MODE MODE_\w+/
 const ZONE_SIZES = /constexpr uint8_t ZONE_A_LEDS = \d+, ZONE_B_LEDS = \d+, ZONE_C_LEDS = \d+;/
 const BRIGHTNESS = /const uint8_t  BRIGHTNESS     = \d+;/
 const LINK = /([ \t]*)\/\/ LINK begin\r?\n[\s\S]*?\/\/ LINK end/
+const ANIMS = /([ \t]*)\/\/ ANIMS begin\r?\n[\s\S]*?\/\/ ANIMS end/
+const ANIM_ARGS = /([ \t]*)\/\/ ANIM_ARGS begin\r?\n[\s\S]*?\/\/ ANIM_ARGS end/
 const SEGMENTS = /([ \t]*)\/\/ SEGMENTS begin\r?\n[\s\S]*?\/\/ SEGMENTS end/
 // LED positions for the canvas effects, between marker comments (kept so the sketch can be filled again).
 const PIX_POS_STRIP = /([ \t]*)\/\/ PIX_POS strip begin\r?\n[\s\S]*?\/\/ PIX_POS strip end/
@@ -58,6 +62,39 @@ export function pixPosBlock(pos: Uint8Array, indent: string, which: 'strip' | '5
 export function fillPixPos(src: string, zones: ZoneShape[]) {
   let out = replaceOnce(src, PIX_POS_STRIP, (_, indent) => pixPosBlock(benchPositions('strip', zones), indent, 'strip'), 'the PIX_POS strip markers')
   if (PIX_POS_5MM.test(out)) out = out.replace(PIX_POS_5MM, (_, indent) => pixPosBlock(benchPositions('5mm', zones), indent, '5mm'))
+  return out
+}
+
+/**
+ * ESP32: writes the show's custom animations (ANIMS) and the settings of each
+ * custom cue (ANIM_ARGS) into the costume sketch. Throws if an animation this
+ * dancer plays has code problems, so a broken sketch is never downloaded.
+ */
+export function fillAnimations(src: string, project: ShowProject, zoneIds: string[], dancer: number) {
+  const anims = animTable(project.animations)
+  const { cues } = compileBenchCues(project, zoneIds, dancer, 'strip', 'esp32')
+  const custom = cues.filter((c) => c.custom)
+  for (const k of new Set(custom.map((c) => c.custom!.anim))) {
+    const problems = checkAnimation(anims[k].code).problems
+    if (problems.length) throw new Error(`Animation "${anims[k].name}" has a problem on line ${problems[0].line}: ${problems[0].message}`)
+  }
+  // Only the animations this dancer plays go in, renumbered.
+  const used = [...new Set(custom.map((c) => c.custom!.anim))].sort((a, b) => a - b)
+  const index = new Map(used.map((k, i) => [k, i]))
+  let out = replaceOnce(src, ANIMS, (_, indent) => animsBlock(indent, used.map((k) => anims[k])), 'the ANIMS block')
+  out = replaceOnce(out, ANIM_ARGS, (_, indent) => {
+    const rows = custom.map((c) => {
+      const a = c.custom!
+      return `${indent}  { ${index.get(a.anim)}, ${a.c2.join(', ')}, ${a.speed}, ${a.offsetMs}, ${a.clipMs} },  // ${anims[a.anim].name.replace(/[^\x20-\x7e]/g, '?')} at ${(c.startMs / 1000).toFixed(1)} s`
+    })
+    return [
+      `${indent}// ANIM_ARGS begin`,
+      `${indent}const AnimArgs ANIM_ARGS[] PROGMEM = {`,
+      ...(rows.length ? rows : [`${indent}  { 0, 0, 0, 0, 0, 0, 0 },  // no custom animations in this show`]),
+      `${indent}};`,
+      `${indent}// ANIM_ARGS end`,
+    ].join('\n')
+  }, 'the ANIM_ARGS block')
   return out
 }
 
@@ -172,6 +209,7 @@ export function buildFirmware(
   const [a, b, c] = sizes
   const pins = segmentPins(strip.pins ?? [], sizes.length)
   if (board === 'esp32') {
+    costume = fillAnimations(costume, project, zoneIds, dancer)
     costume = replaceOnce(costume, SEGMENTS, (_, indent) => segmentsBlock(indent, sizes, strip.pins ?? [], strip.names ?? []), 'the SEGMENTS block')
   } else {
     costume = replaceOnce(costume, ZONE_SIZES, () => `constexpr uint8_t ZONE_A_LEDS = ${a}, ZONE_B_LEDS = ${b}, ZONE_C_LEDS = ${c};`, 'the ZONE_x_LEDS sizes')
@@ -208,7 +246,7 @@ export function buildFirmware(
         '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
       ]),
     '',
-    `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
+    `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED 3.10.10 or newer' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
     `Wiring and tests: ${info.docs} in the LumaCue repo.`,
     '',
   ].join('\r\n')
@@ -267,7 +305,7 @@ export function buildFirmwareForAll(
         '3. Close the Arduino Serial Monitor, then in LumaCue Show Mode click CONNECT USB, ARM, START.',
       ]),
     '',
-    `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
+    `${info.boardText} · Libraries: ${board === 'esp32' ? 'FastLED 3.10.10 or newer' : 'RF24' + (output === 'strip' ? ', FastLED' : '')}`,
     '',
   ].join('\r\n')
   files.push({ path: 'README.txt', text: readme })

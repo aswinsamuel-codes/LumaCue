@@ -16,6 +16,7 @@ enum PacketType : uint8_t {
   PKT_START    = 2,  // show clock started; showMs = base clock at send time
   PKT_BEACON   = 3,  // periodic time beacon while running
   PKT_BLACKOUT = 4,  // all LEDs off, stop the show
+  PKT_DISCOVER = 6,  // Wi-Fi: "here is LumaCue" sent to each address, for hotspots that drop broadcasts (no other effect)
 };
 
 // 10 bytes, little-endian on both AVR and ESP32.

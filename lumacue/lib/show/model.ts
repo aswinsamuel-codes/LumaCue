@@ -1,12 +1,14 @@
 import { MAX_PATHS, MAX_PATH_POINTS, PLACEMENTS } from '@/lib/show/body'
 import type { Placement, StripPath } from '@/lib/show/body'
+import { parseAnimations } from '@/lib/show/animation'
+import type { CustomAnimation } from '@/lib/show/animation'
 
 /**
  * LumaCue show file. A show is a list of clips on tracks: one track drives
  * every costume, and each dancer has their own track layered on top.
  */
 
-export type EffectId = 'solid' | 'fade' | 'pulse' | 'strobe' | 'chase' | 'wipe' | 'rainbow' | 'twinkle' | 'blackout' | 'rise' | 'sweep' | 'ripple'
+export type EffectId = 'solid' | 'fade' | 'pulse' | 'strobe' | 'chase' | 'wipe' | 'rainbow' | 'twinkle' | 'blackout' | 'rise' | 'sweep' | 'ripple' | 'custom'
 
 /** Track number for clips that play on every costume. Dancer tracks are 0, 1, 2… */
 export const ALL_DANCERS = -1
@@ -21,6 +23,7 @@ export interface Clip {
   color2: string
   zones: string[]   // costume zone ids; empty = whole costume
   speed: number     // 0–100
+  anim?: string     // effect 'custom': id of the show's custom animation
 }
 
 /**
@@ -45,6 +48,7 @@ export interface ShowProject {
   audioUrl?: string          // YouTube link when the music comes from YouTube
   clips: Clip[]
   sections?: ShowSection[]   // optional, so older show files still open
+  animations?: CustomAnimation[]  // custom animations written in LumaCue (effect 'custom')
 }
 
 /** Zones kept dark by sections at time t. */
@@ -86,7 +90,16 @@ export const EFFECTS: EffectInfo[] = [
   { id: 'ripple', label: 'Ripple', short: 'RPL', hint: 'Rings of light spread out from the chest', usesSpeed: true },
 ]
 
-export const EFFECT_BY_ID = Object.fromEntries(EFFECTS.map((e) => [e.id, e])) as Record<EffectId, EffectInfo>
+/** A clip playing one of the show's custom animations (not in the palette: those are listed by name). */
+export const CUSTOM_EFFECT: EffectInfo = { id: 'custom', label: 'Custom', short: 'ANI', hint: 'Your own animation code', usesColor2: true, usesSpeed: true }
+
+export const EFFECT_BY_ID = Object.fromEntries([...EFFECTS, CUSTOM_EFFECT].map((e) => [e.id, e])) as Record<EffectId, EffectInfo>
+
+/** The name a clip shows: its custom animation's name, or the effect's. */
+export function clipLabel(clip: Pick<Clip, 'effect' | 'anim'>, project: Pick<ShowProject, 'animations'>) {
+  if (clip.effect === 'custom') return project.animations?.find((a) => a.id === clip.anim)?.name ?? 'Missing animation'
+  return EFFECT_BY_ID[clip.effect].label
+}
 
 export function trackLabel(track: number) {
   return track === ALL_DANCERS ? 'All costumes' : `Dancer ${track + 1}`
@@ -224,7 +237,7 @@ export function parseCostume(x: unknown): SavedCostume | null {
   }
 }
 
-const EFFECT_IDS = new Set<string>(EFFECTS.map((e) => e.id))
+const EFFECT_IDS = new Set<string>([...EFFECTS.map((e) => e.id), 'custom'])
 const HEX = /^#[0-9a-fA-F]{6}$/
 const MAX_LENGTH_MS = 60 * 60 * 1000
 const MAX_DANCERS = 50
@@ -278,7 +291,8 @@ export function parseShowProject(x: unknown): ParseResult {
     if (ids.has(id)) { id = makeId(); fixed = true }
     ids.add(id)
     if (fixed) repaired++
-    clips.push({ id, track, startMs, durationMs, effect, color, color2, zones, speed })
+    const anim = effect === 'custom' && typeof r.anim === 'string' ? { anim: r.anim } : {}
+    clips.push({ id, track, startMs, durationMs, effect, color, color2, zones, speed, ...anim })
   }
   const sections: ShowSection[] = []
   if (raw.sections !== undefined) {
@@ -302,6 +316,9 @@ export function parseShowProject(x: unknown): ParseResult {
   if (dropped) warnings.push(`${dropped} clip${dropped > 1 ? 's' : ''} couldn't be read and ${dropped > 1 ? 'were' : 'was'} left out`)
   if (repaired) warnings.push(`${repaired} clip${repaired > 1 ? 's' : ''} had missing or invalid settings and ${repaired > 1 ? 'were' : 'was'} repaired`)
 
+  const animations = parseAnimations(raw.animations)
+  if (Array.isArray(raw.animations) && animations.length < Math.min(raw.animations.length, 32)) warnings.push("Some custom animations couldn't be read and were left out")
+
   let costume: SavedCostume | undefined
   if (raw.costume !== undefined) {
     costume = parseCostume(raw.costume) ?? undefined
@@ -321,6 +338,7 @@ export function parseShowProject(x: unknown): ParseResult {
       ...(typeof raw.audioUrl === 'string' && /^https:\/\//.test(raw.audioUrl) ? { audioUrl: raw.audioUrl } : {}),
       clips,
       ...(sections.length ? { sections: sections.sort((a, b) => a.startMs - b.startMs) } : {}),
+      ...(animations.length ? { animations } : {}),
     },
   }
 }

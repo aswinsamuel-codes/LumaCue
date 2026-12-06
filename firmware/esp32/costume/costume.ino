@@ -25,7 +25,14 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_mac.h>
 #include <FastLED.h>
+// FastLED 3.10.8 (and nearby 3.10.x releases) leak memory on every frame when a
+// costume has more strips than the ESP32 has RMT channels (8): the board runs out
+// of memory and restarts after about half a minute of animation. Fixed in 3.10.10.
+#if defined(FASTLED_VERSION) && FASTLED_VERSION >= 3010000 && FASTLED_VERSION < 3010010
+#error "Update the FastLED library to 3.10.10 or newer (Library Manager): this version leaks memory on the ESP32 with more than 8 strips."
+#endif
 #include "lumacue_protocol.h"
 
 // ---- Link (written by LumaCue's firmware download) ----
@@ -90,7 +97,7 @@ const uint8_t PIX_POS[NUM_PIXELS][2] PROGMEM = {
 // PIX_POS strip end
 
 // ---- Show data (same format as the bench costume) ----
-enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE };
+enum Effect : uint8_t { FX_OFF, FX_SOLID, FX_FLASH, FX_CHASE, FX_RISE, FX_SWEEP, FX_RIPPLE, FX_CUSTOM };
 const uint16_t ZA = 1 << 0,  ZB = 1 << 1,  ZC = 1 << 2,  ZD = 1 << 3,  ZE = 1 << 4,  ZF = 1 << 5,  ZG = 1 << 6,  ZH = 1 << 7,
                ZI = 1 << 8,  ZJ = 1 << 9,  ZK = 1 << 10, ZL = 1 << 11, ZM = 1 << 12, ZN = 1 << 13, ZO = 1 << 14, ZP = 1 << 15;
 const uint16_t ZALL = (uint16_t)((1UL << NUM_ZONES) - 1);
@@ -102,8 +109,26 @@ struct Cue {
   uint16_t zoneMask;  // bit n = zone n (ZA, ZB ...)
   uint8_t  effect;
   uint8_t  r, g, b;
-  uint16_t param;  // FLASH: period ms (50 % duty, from the cue's start). CHASE, RISE, SWEEP, RIPPLE: ms per lap.
+  uint16_t param;  // FLASH: period ms (50 % duty, from the cue's start). CHASE, RISE, SWEEP, RIPPLE: ms per lap. CUSTOM: ANIM_ARGS row.
 };
+
+// Custom animations (FX_CUSTOM): the code written in LumaCue's Animations dialog,
+// one function per animation. LumaCue's firmware download fills both blocks.
+// ANIMS begin
+const uint8_t NUM_ANIMS = 0;
+void runAnim(uint8_t which, float i, float n, float seg, float t, float dur, float x, float y, float speed,
+             float r1, float g1, float b1, float r2, float g2, float b2, float& r, float& g, float& b) {}
+// ANIMS end
+struct AnimArgs {
+  uint8_t  anim;        // which animation
+  uint8_t  r2, g2, b2;  // colour 2 (colour 1 is the cue's r, g, b)
+  uint8_t  speed;       // 0-100
+  uint32_t offsetMs;    // where this cue starts within its clip (long clips are split)
+  uint32_t clipMs;      // the whole clip's length
+};
+// ANIM_ARGS begin
+const AnimArgs ANIM_ARGS[] PROGMEM = { { 0, 0, 0, 0, 0, 0, 0 } };
+// ANIM_ARGS end
 
 // Demo show 1. Later cues win where they overlap.
 const Cue SHOW[] PROGMEM = {
@@ -136,13 +161,16 @@ struct Px { uint8_t r, g, b; };  // same layout as FastLED's CRGB
 Px pixels[NUM_PIXELS];
 CRGB* leds() { return reinterpret_cast<CRGB*>(pixels); }
 uint8_t ZONE_OF[NUM_PIXELS];  // zone of every pixel, filled by buildZoneTable()
+uint16_t ZONE_FIRST[NUM_ZONES];  // first pixel of every zone
 uint16_t lastFrameHash = 0xFFFF;
 
 // ---- Rendering (same rules as test_costume.ino; LumaCue's lib/show/bench.ts ports them) ----
 void buildZoneTable() {
   uint16_t i = 0;
-  for (uint8_t z = 0; z < NUM_ZONES; z++)
+  for (uint8_t z = 0; z < NUM_ZONES; z++) {
+    ZONE_FIRST[z] = i;
     for (uint16_t k = 0; k < ZONE_LEDS[z] && i < NUM_PIXELS; k++) ZONE_OF[i++] = z;
+  }
   while (i < NUM_PIXELS) ZONE_OF[i++] = NUM_ZONES - 1;
 }
 
@@ -164,7 +192,29 @@ uint8_t canvasCoord(uint8_t fx, uint16_t i) {
   return d > 255 ? 255 : d;
 }
 
+// FX_CUSTOM: the animation's code sets every pixel of the cue's zones, starting
+// from the colour already there. Same inputs as LumaCue's preview (lib/show/bench.ts).
+void applyCustom(const Cue& c, uint32_t t) {
+  AnimArgs a;
+  memcpy_P(&a, &ANIM_ARGS[c.param], sizeof(AnimArgs));
+  if (a.anim >= NUM_ANIMS) return;
+  float tl = (float)(t - c.startMs + a.offsetMs);
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) {
+    if (!inMask(i, c.zoneMask)) continue;
+    uint8_t z = zoneOf(i);
+    float r = pixels[i].r, g = pixels[i].g, b = pixels[i].b;
+    runAnim(a.anim, (float)(i - ZONE_FIRST[z]), (float)ZONE_LEDS[z], (float)z, tl, (float)a.clipMs,
+            (float)pgm_read_byte(&PIX_POS[i][0]), (float)pgm_read_byte(&PIX_POS[i][1]), (float)a.speed,
+            c.r, c.g, c.b, a.r2, a.g2, a.b2, r, g, b);
+    // Clamped like the preview (NaN gives 0).
+    pixels[i].r = r > 0 ? (r < 255 ? (uint8_t)r : 255) : 0;
+    pixels[i].g = g > 0 ? (g < 255 ? (uint8_t)g : 255) : 0;
+    pixels[i].b = b > 0 ? (b < 255 ? (uint8_t)b : 255) : 0;
+  }
+}
+
 void applyCue(const Cue& c, uint32_t t) {
+  if (c.effect == FX_CUSTOM) { applyCustom(c, t); return; }
   Px col = { c.r, c.g, c.b };
   Px off = { 0, 0, 0 };
 
@@ -271,13 +321,45 @@ IPAddress appIp;            // LumaCue's address, learned from its first packet
 bool      haveAppIp = false;
 uint32_t  lastHelloMs = 0;
 bool      wifiUp = false;
+volatile uint8_t wifiLastReason = 0;
+char      wifiJoinSsid[33];        // the name we join: WIFI_SSID, or the visible network that matches it apart from spaces/capitals
+volatile bool wifiNotFound = false;  // the last join said "no network with that name"
+bool      wifiScanning = false;
+uint32_t  wifiLookupMs = 0;
+
+// Phone hotspots often have a trailing space or different capitals in their name.
+bool sameWifiName(const char* want, String seen) {
+  String w(want); w.trim(); seen.trim();
+  return w.length() && w.equalsIgnoreCase(seen);
+}  // why the last join attempt failed (esp_wifi reason code), 0 = none yet
+
+// Plain words for the join failures you actually see with a phone hotspot or router.
+const __FlashStringHelper* wifiReasonText(uint8_t r) {
+  switch (r) {
+    case 2: case 15: case 204: case 205: return F("wrong password (or WPA3-only hotspot)");
+    case 201: return F("network not found: wrong name, hotspot off, or 5 GHz only");
+    case 202: return F("authentication failed: check the password");
+    case 203: return F("association failed: hotspot full or blocking new devices");
+    case 200: return F("beacon timeout: signal too weak");
+    case 8: return F("left the network");
+    default: return F("see esp_wifi reason codes");
+  }
+}
 
 void startWifi() {
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    static uint32_t lastLogMs = 0;
+    uint8_t r = info.wifi_sta_disconnected.reason;
+    if (r != wifiLastReason && millis() - lastLogMs > 10000) { lastLogMs = millis(); Serial.print(F("Wi-Fi: not joined, reason ")); Serial.print(r); Serial.print(F(": ")); Serial.println(wifiReasonText(r)); }
+    wifiLastReason = r;
+    if (r == 201) wifiNotFound = true;  // other reasons (e.g. 36) follow it; keep the flag until we have looked
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  strncpy(wifiJoinSsid, WIFI_SSID, sizeof(wifiJoinSsid) - 1);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // no modem sleep: packets arrive at once, not at the router's next DTIM beacon
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print(F("Wi-Fi: joining \"")); Serial.print(WIFI_SSID); Serial.println(F("\""));
+  WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);
+  Serial.print(F("Wi-Fi: joining \"")); Serial.print(wifiJoinSsid); Serial.println(F("\""));
   if (udp.listen(LUMACUE_COSTUME_PORT)) {
     udp.onPacket([](AsyncUDPPacket& pkt) {
       // Runs in the network task: only queue it (and remember who sent it).
@@ -296,6 +378,33 @@ void startWifi() {
 // Called from commsTask (with stateLock held): Wi-Fi status and the hello.
 void serviceWifi() {
   bool up = WiFi.status() == WL_CONNECTED;
+  // Name not found: look (in the background) for a network with the same name apart from spaces/capitals.
+  if (!up && wifiNotFound && !wifiScanning && millis() - wifiLookupMs > 15000) {
+    wifiLookupMs = millis();
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false);
+    wifiScanning = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
+    if (!wifiScanning) { WiFi.setAutoReconnect(true); WiFi.begin(wifiJoinSsid, WIFI_PASSWORD); }
+  }
+  if (wifiScanning) {
+    int n = WiFi.scanComplete();
+    if (n != WIFI_SCAN_RUNNING) {
+      wifiScanning = false;
+      for (int k = 0; k < n; k++) {
+        String seen = WiFi.SSID(k);
+        if (seen != wifiJoinSsid && sameWifiName(WIFI_SSID, seen) && seen.length() < sizeof(wifiJoinSsid)) {
+          Serial.print(F("Wi-Fi: no network called \"")); Serial.print(WIFI_SSID); Serial.print(F("\"; joining \""));
+          Serial.print(seen); Serial.println(F("\" (same name apart from spaces/capitals)"));
+          strncpy(wifiJoinSsid, seen.c_str(), sizeof(wifiJoinSsid) - 1);
+          break;
+        }
+      }
+      WiFi.scanDelete();
+      wifiNotFound = false;
+      WiFi.setAutoReconnect(true);
+      WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);
+    }
+  }
   if (up != wifiUp) {
     wifiUp = up;
     if (up) { Serial.print(F("Wi-Fi connected, IP ")); Serial.print(WiFi.localIP()); Serial.print(F(" RSSI ")); Serial.println(WiFi.RSSI()); }
@@ -373,6 +482,7 @@ void correctClock(const Packet& p) {
 
 void onPacket(const Packet& p) {
   if (p.magic != LUMACUE_MAGIC || p.version != LUMACUE_PROTO_VERSION) return;
+  if (p.type == PKT_DISCOVER) return;  // only tells us LumaCue's address (learned when it arrived)
 
   packetsRx++;
   if (haveSeq) packetsDropped += (uint8_t)(p.seq - lastSeq - 1);  // approximate; resets if the base reboots
@@ -410,6 +520,15 @@ void onPacket(const Packet& p) {
   }
 }
 
+// This board's Wi-Fi MAC, from eFuse (WiFi.macAddress() can read zeros before Wi-Fi is up).
+String macText() {
+  uint8_t m[6];
+  esp_read_mac(m, ESP_MAC_WIFI_STA);
+  char t[18];
+  snprintf(t, sizeof(t), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
+  return String(t);
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.println(LINK_MODE == LINK_WIFI ? F("LumaCue costume (ESP32, Wi-Fi router) - Powered by Aswin Samuel")
@@ -426,7 +545,7 @@ void setup() {
   startWifi();
   Serial.print(F("Dancer ")); Serial.print(DANCER_ID);
   Serial.print(F(", listening on UDP ")); Serial.print(LUMACUE_COSTUME_PORT);
-  Serial.print(F(". MAC ")); Serial.println(WiFi.macAddress());
+  Serial.print(F(". MAC ")); Serial.println(macText());
 #else
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
@@ -442,10 +561,114 @@ void setup() {
   }
   esp_now_register_recv_cb(onRecv);
   Serial.print(F("Radio OK (ESP-NOW, channel ")); Serial.print(LUMACUE_WIFI_CHANNEL);
-  Serial.print(F("). MAC ")); Serial.println(WiFi.macAddress());
+  Serial.print(F("). MAC ")); Serial.println(macText());
 #endif
   printSegments();
+  startLedCheck();
+  Serial.println(F("USB commands: start [seconds] | stop | status | test | scan (Wi-Fi)"));
   startTasks();
+}
+
+// ---- Bench testing over USB, no radio needed ----
+// LED check: each segment lights in turn (colour by segment letter), at boot and
+// on "test", so you can see which strip is on which pin. Drawn by renderTask over the show frame.
+const uint16_t LED_CHECK_STEP_MS = 700;
+const Px LED_CHECK_COLOURS[] = { {255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 160, 0}, {0, 255, 255}, {255, 0, 255}, {255, 255, 255} };
+const char* const LED_CHECK_NAMES[] = { "red", "green", "blue", "yellow", "cyan", "magenta", "white" };
+volatile bool ledCheck = false;
+// Frame timing, shown by "status": how long drawing (render + custom animations) and sending to the LEDs take.
+volatile uint32_t drawUsMax = 0, sendUsMax = 0, drawUsLast = 0, framesLate = 0;
+
+uint32_t ledCheckStart = 0;
+
+void startLedCheck() {
+  Serial.println(F("LED check: each segment lights in turn:"));
+  for (uint8_t z = 0; z < NUM_ZONES; z++) {
+    Serial.print(F("  ")); Serial.print((char)('A' + z)); Serial.print(F(" ")); Serial.print(ZONE_NAMES[z]);
+    Serial.print(F(" (GPIO ")); Serial.print(ZONE_PINS[z]); Serial.print(F("): ")); Serial.println(LED_CHECK_NAMES[z % 7]);
+  }
+  ledCheckStart = millis();
+  ledCheck = true;
+}
+
+// Overwrites the frame while the LED check runs; ends it after the last segment.
+void drawLedCheck() {
+  if (!ledCheck) return;
+  uint32_t step = (millis() - ledCheckStart) / LED_CHECK_STEP_MS;
+  if (step >= NUM_ZONES) { ledCheck = false; memset(pixels, 0, sizeof(pixels)); return; }
+  memset(pixels, 0, sizeof(pixels));
+  for (uint16_t i = ZONE_FIRST[step]; i < ZONE_FIRST[step] + ZONE_LEDS[step] && i < NUM_PIXELS; i++) pixels[i] = LED_CHECK_COLOURS[step % 7];
+}
+
+bool usbRun = false;  // the show was started from USB, so no packets are expected
+char usbLine[32];
+uint8_t usbLen = 0;
+
+void handleUsb(const char* s) {
+  if (!strncmp(s, "start", 5)) {
+    Packet p = {};
+    p.runId = runId + 1;
+    p.showMs = (uint32_t)(atof(s + 5) * 1000);
+    if (p.showMs >= SHOW_LENGTH_MS) { Serial.println(F("start: past the end of the show")); return; }
+    ledCheck = false;
+    usbRun = true;
+    beginRun(p, false);
+  } else if (!strcmp(s, "stop")) {
+    if (state != ST_IDLE) state = ST_DONE;
+    usbRun = false;
+    Serial.println(F("BLACKOUT"));
+  } else if (!strcmp(s, "status")) {
+    Serial.print(F("state ")); Serial.print(state == ST_RUNNING ? F("RUNNING") : state == ST_ARMED ? F("ARMED") : state == ST_DONE ? F("DONE") : F("IDLE"));
+    if (state == ST_RUNNING) { Serial.print(F(" t=")); Serial.print(millis() - showStartMillis); }
+    Serial.print(F(" show ")); Serial.print(SHOW_LENGTH_MS); Serial.print(F(" ms, ")); Serial.print(NUM_CUES); Serial.print(F(" cues, "));
+    Serial.print(NUM_ANIMS); Serial.print(F(" custom animations, rx=")); Serial.println(packetsRx);
+    Serial.print(F("frame: draw ")); Serial.print(drawUsLast); Serial.print(F(" us (max ")); Serial.print(drawUsMax);
+    Serial.print(F("), send max ")); Serial.print(sendUsMax); Serial.print(F(" us, late frames ")); Serial.print(framesLate);
+    Serial.print(F(" | heap free ")); Serial.print(ESP.getFreeHeap()); Serial.print(F(" (lowest ")); Serial.print(ESP.getMinFreeHeap()); Serial.println(F(")"));
+    drawUsMax = sendUsMax = 0;
+#if LINK_MODE == LINK_WIFI
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.print(F("wifi: connected to \"")); Serial.print(wifiJoinSsid); Serial.print(F("\", IP ")); Serial.print(WiFi.localIP());
+      Serial.print(F(", RSSI ")); Serial.print(WiFi.RSSI()); Serial.print(F(" dBm, app ")); Serial.println(haveAppIp ? appIp.toString() : String(F("not heard yet")));
+    } else {
+      Serial.print(F("wifi: NOT connected to \"")); Serial.print(WIFI_SSID); Serial.print(F("\""));
+      if (wifiLastReason) { Serial.print(F(", last reason ")); Serial.print(wifiLastReason); Serial.print(F(": ")); Serial.print(wifiReasonText(wifiLastReason)); }
+      Serial.println();
+    }
+#endif
+#if LINK_MODE == LINK_WIFI
+  } else if (!strcmp(s, "scan")) {
+    // The networks this costume can see: check the show router's name, band and signal.
+    Serial.println(F("Scanning Wi-Fi (2.4 GHz only; the ESP32 can't see 5 GHz)..."));
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false);              // a scan fails while a join attempt is running
+    delay(100);
+    int n = WiFi.scanNetworks();
+    if (n == 0) Serial.println(F("  no networks found"));
+    else if (n < 0) { Serial.print(F("  scan failed (")); Serial.print(n); Serial.println(F(")")); }
+    for (int k = 0; k < n; k++) {
+      Serial.print(F("  \"")); Serial.print(WiFi.SSID(k)); Serial.print(F("\"  channel ")); Serial.print(WiFi.channel(k));
+      Serial.print(F("  ")); Serial.print(WiFi.RSSI(k)); Serial.print(F(" dBm"));
+      if (WiFi.encryptionType(k) == WIFI_AUTH_WPA3_PSK) Serial.print(F("  WPA3 only"));
+      Serial.println();
+    }
+    WiFi.scanDelete();
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);  // back to joining the show router
+#endif
+  } else if (!strcmp(s, "test")) {
+    startLedCheck();
+  } else if (*s) {
+    Serial.println(F("USB commands: start [seconds] | stop | status | test | scan (Wi-Fi)"));
+  }
+}
+
+void serviceUsb() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\r' || c == '\n') { usbLine[usbLen] = 0; if (usbLen) handleUsb(usbLine); usbLen = 0; }
+    else if (usbLen < sizeof(usbLine) - 1) usbLine[usbLen++] = c;
+  }
 }
 
 // Wiring check at boot: which segment is on which pin.
@@ -477,8 +700,10 @@ void commsTask(void*) {
 #if LINK_MODE == LINK_WIFI
       if ((p.type == PKT_START || p.type == PKT_BEACON) && p.magic == LUMACUE_MAGIC) smoothArrival(p);
 #endif
+      usbRun = false;  // the radio is in charge again
       onPacket(p);
     }
+    serviceUsb();
 #if LINK_MODE == LINK_WIFI
     serviceWifi();
 #endif
@@ -486,7 +711,7 @@ void commsTask(void*) {
       if (millis() - showStartMillis >= SHOW_LENGTH_MS) {
         state = ST_DONE;
         Serial.println(F("show ended"));
-      } else if (!linkLost && millis() - lastPacketMillis > LINK_LOST_MS) {
+      } else if (!usbRun && !linkLost && millis() - lastPacketMillis > LINK_LOST_MS) {
         linkLost = true;
         Serial.println(F("link lost - continuing on local clock"));
       }
@@ -499,10 +724,18 @@ void commsTask(void*) {
 void renderTask(void*) {
   TickType_t lastWake = xTaskGetTickCount();
   for (;;) {
+    uint32_t t0 = micros();
     xSemaphoreTake(stateLock, portMAX_DELAY);
     render();
+    drawLedCheck();
     xSemaphoreGive(stateLock);
+    uint32_t t1 = micros();
     output();  // only this task touches pixels[]
+    uint32_t t2 = micros();
+    drawUsLast = t1 - t0;
+    if (t1 - t0 > drawUsMax) drawUsMax = t1 - t0;
+    if (t2 - t1 > sendUsMax) sendUsMax = t2 - t1;
+    if (t2 - t0 > FRAME_MS * 1000UL) framesLate++;
     vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(FRAME_MS));
   }
 }
