@@ -132,7 +132,7 @@ export function checkWifi(link: CostumeLink): string[] {
 /** A C string literal for the sketch (checked ASCII). */
 const cLiteral = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 
-function linkBlock(indent: string, link: CostumeLink, dancer: number) {
+function linkBlock(indent: string, link: CostumeLink, dancer: number, dancers = 1) {
   const problems = checkWifi(link)
   if (problems.length) throw new Error(problems.join('; '))
   return [
@@ -141,6 +141,7 @@ function linkBlock(indent: string, link: CostumeLink, dancer: number) {
     `${indent}const char* const WIFI_SSID     = ${cLiteral(link.mode === 'wifi' ? link.ssid ?? '' : '')};  // the show's Wi-Fi router`,
     `${indent}const char* const WIFI_PASSWORD = ${cLiteral(link.mode === 'wifi' ? link.password ?? '' : '')};`,
     `${indent}const uint8_t     DANCER_ID     = ${dancer + 1};          // shown in Show Mode`,
+    `${indent}const uint8_t     NUM_DANCERS   = ${Math.max(1, dancers)};          // dancers in the show (multi-costume animations)`,
     `${indent}// LINK end`,
   ].join('\n')
 }
@@ -223,7 +224,7 @@ export function buildFirmware(
 
   const link: CostumeLink = board === 'esp32' ? strip.link ?? { mode: 'espnow' } : { mode: 'espnow' }
   const wifi = board === 'esp32' && link.mode === 'wifi'
-  if (board === 'esp32') costume = replaceOnce(costume, LINK, (_, indent) => linkBlock(indent, link, dancer), 'the LINK block')
+  if (board === 'esp32') costume = replaceOnce(costume, LINK, (_, indent) => linkBlock(indent, link, dancer, project.dancers), 'the LINK block')
 
   const base = len(t.baseIno)
 

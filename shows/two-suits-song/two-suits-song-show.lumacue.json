@@ -1,0 +1,4396 @@
+{
+  "version": 1,
+  "name": "Two suits · song show (Stage animations)",
+  "dancers": 2,
+  "lengthMs": 209560,
+  "audioName": "WhatsApp Audio 2026-12-06 at 6.19.26 AM.mp3",
+  "clips": [
+    {
+      "id": "s0",
+      "track": -1,
+      "startMs": 1000,
+      "durationMs": 15329,
+      "effect": "custom",
+      "color": "#1E3AFF",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 40,
+      "anim": "song15"
+    },
+    {
+      "id": "s1",
+      "track": 0,
+      "startMs": 9230,
+      "durationMs": 7099,
+      "effect": "custom",
+      "color": "#9FE8FF",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s1d2",
+      "track": 1,
+      "startMs": 9230,
+      "durationMs": 7099,
+      "effect": "custom",
+      "color": "#9FE8FF",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s2",
+      "track": -1,
+      "startMs": 16329,
+      "durationMs": 14443,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 55,
+      "anim": "song16"
+    },
+    {
+      "id": "s3",
+      "track": 0,
+      "startMs": 23545,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s3d2",
+      "track": 1,
+      "startMs": 23545,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s4",
+      "track": 0,
+      "startMs": 25339,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s4d2",
+      "track": 1,
+      "startMs": 25339,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s5",
+      "track": 0,
+      "startMs": 27150,
+      "durationMs": 1817,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s5d2",
+      "track": 1,
+      "startMs": 27150,
+      "durationMs": 1817,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s6",
+      "track": 0,
+      "startMs": 28967,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s6d2",
+      "track": 1,
+      "startMs": 28967,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s7",
+      "track": -1,
+      "startMs": 30772,
+      "durationMs": 3733,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song13"
+    },
+    {
+      "id": "s8",
+      "track": 0,
+      "startMs": 32589,
+      "durationMs": 1916,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s8d2",
+      "track": 1,
+      "startMs": 32589,
+      "durationMs": 1916,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s9",
+      "track": 0,
+      "startMs": 34505,
+      "durationMs": 911,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s9d2",
+      "track": 1,
+      "startMs": 34505,
+      "durationMs": 911,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s10",
+      "track": -1,
+      "startMs": 34505,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song1"
+    },
+    {
+      "id": "s17",
+      "track": 0,
+      "startMs": 36316,
+      "durationMs": 1817,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s17d2",
+      "track": 1,
+      "startMs": 36316,
+      "durationMs": 1817,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s18",
+      "track": 0,
+      "startMs": 38133,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s18d2",
+      "track": 1,
+      "startMs": 38133,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s19",
+      "track": 0,
+      "startMs": 39921,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s19d2",
+      "track": 1,
+      "startMs": 39921,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s20",
+      "track": 0,
+      "startMs": 41732,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s20d2",
+      "track": 1,
+      "startMs": 41732,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s21",
+      "track": 0,
+      "startMs": 43532,
+      "durationMs": 1834,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s21d2",
+      "track": 1,
+      "startMs": 43532,
+      "durationMs": 1834,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s22",
+      "track": 0,
+      "startMs": 45366,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s22d2",
+      "track": 1,
+      "startMs": 45366,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s24",
+      "track": 0,
+      "startMs": 47171,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song6"
+    },
+    {
+      "id": "s24d2",
+      "track": 1,
+      "startMs": 47171,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song6"
+    },
+    {
+      "id": "s25",
+      "track": 0,
+      "startMs": 48965,
+      "durationMs": 906,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s25d2",
+      "track": 1,
+      "startMs": 48965,
+      "durationMs": 906,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s26",
+      "track": -1,
+      "startMs": 48965,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song3"
+    },
+    {
+      "id": "s27",
+      "track": -1,
+      "startMs": 50776,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song3"
+    },
+    {
+      "id": "s28",
+      "track": -1,
+      "startMs": 52582,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song17"
+    },
+    {
+      "id": "s29",
+      "track": -1,
+      "startMs": 54393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song17"
+    },
+    {
+      "id": "s30",
+      "track": -1,
+      "startMs": 56187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s31",
+      "track": -1,
+      "startMs": 57992,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s32",
+      "track": -1,
+      "startMs": 59786,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song12"
+    },
+    {
+      "id": "s33",
+      "track": 0,
+      "startMs": 48965,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s33d2",
+      "track": 1,
+      "startMs": 48965,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s34",
+      "track": 0,
+      "startMs": 50776,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s34d2",
+      "track": 1,
+      "startMs": 50776,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s35",
+      "track": 0,
+      "startMs": 52582,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s35d2",
+      "track": 1,
+      "startMs": 52582,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s36",
+      "track": 0,
+      "startMs": 54393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s36d2",
+      "track": 1,
+      "startMs": 54393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s37",
+      "track": 0,
+      "startMs": 56187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s37d2",
+      "track": 1,
+      "startMs": 56187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s38",
+      "track": 0,
+      "startMs": 57992,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s38d2",
+      "track": 1,
+      "startMs": 57992,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s39",
+      "track": 0,
+      "startMs": 59786,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s39d2",
+      "track": 1,
+      "startMs": 59786,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s40",
+      "track": -1,
+      "startMs": 61597,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FF1FA8",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song13"
+    },
+    {
+      "id": "s41",
+      "track": 0,
+      "startMs": 61597,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s41d2",
+      "track": 1,
+      "startMs": 61597,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s42",
+      "track": 0,
+      "startMs": 62497,
+      "durationMs": 882,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s42d2",
+      "track": 1,
+      "startMs": 62497,
+      "durationMs": 882,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s44",
+      "track": 0,
+      "startMs": 65173,
+      "durationMs": 5404,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s44d2",
+      "track": 1,
+      "startMs": 65173,
+      "durationMs": 5404,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s45",
+      "track": 0,
+      "startMs": 70577,
+      "durationMs": 906,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s45d2",
+      "track": 1,
+      "startMs": 70577,
+      "durationMs": 906,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s46",
+      "track": -1,
+      "startMs": 70577,
+      "durationMs": 1823,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s47",
+      "track": -1,
+      "startMs": 72400,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [],
+      "speed": 50,
+      "anim": "song5"
+    },
+    {
+      "id": "s48",
+      "track": -1,
+      "startMs": 74211,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#00C9A7",
+      "color2": "#FF7A00",
+      "zones": [],
+      "speed": 50,
+      "anim": "song24"
+    },
+    {
+      "id": "s49",
+      "track": -1,
+      "startMs": 76011,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#00C9A7",
+      "color2": "#FF7A00",
+      "zones": [],
+      "speed": 50,
+      "anim": "song24"
+    },
+    {
+      "id": "s50",
+      "track": -1,
+      "startMs": 77810,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [],
+      "speed": 50,
+      "anim": "song1"
+    },
+    {
+      "id": "s51",
+      "track": -1,
+      "startMs": 79621,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [],
+      "speed": 50,
+      "anim": "song1"
+    },
+    {
+      "id": "s52",
+      "track": -1,
+      "startMs": 81409,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#00C9A7",
+      "color2": "#FF7A00",
+      "zones": [],
+      "speed": 50,
+      "anim": "song22"
+    },
+    {
+      "id": "s53",
+      "track": 0,
+      "startMs": 70577,
+      "durationMs": 1823,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s53d2",
+      "track": 1,
+      "startMs": 70577,
+      "durationMs": 1823,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s54",
+      "track": 0,
+      "startMs": 72400,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s54d2",
+      "track": 1,
+      "startMs": 72400,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s55",
+      "track": 0,
+      "startMs": 74211,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s55d2",
+      "track": 1,
+      "startMs": 74211,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s56",
+      "track": 0,
+      "startMs": 76011,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s56d2",
+      "track": 1,
+      "startMs": 76011,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s57",
+      "track": 0,
+      "startMs": 77810,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s57d2",
+      "track": 1,
+      "startMs": 77810,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s58",
+      "track": 0,
+      "startMs": 79621,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s58d2",
+      "track": 1,
+      "startMs": 79621,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s59",
+      "track": 0,
+      "startMs": 81409,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s59d2",
+      "track": 1,
+      "startMs": 81409,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FF7A00",
+      "color2": "#00C9A7",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s61",
+      "track": 0,
+      "startMs": 86785,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s61d2",
+      "track": 1,
+      "startMs": 86785,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s62",
+      "track": 0,
+      "startMs": 88578,
+      "durationMs": 889,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s62d2",
+      "track": 1,
+      "startMs": 88578,
+      "durationMs": 889,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s63",
+      "track": -1,
+      "startMs": 88578,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song1"
+    },
+    {
+      "id": "s70",
+      "track": 0,
+      "startMs": 90372,
+      "durationMs": 1823,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s70d2",
+      "track": 1,
+      "startMs": 90372,
+      "durationMs": 1823,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s71",
+      "track": 0,
+      "startMs": 92195,
+      "durationMs": 1765,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s71d2",
+      "track": 1,
+      "startMs": 92195,
+      "durationMs": 1765,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s72",
+      "track": 0,
+      "startMs": 93960,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s72d2",
+      "track": 1,
+      "startMs": 93960,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s73",
+      "track": 0,
+      "startMs": 95753,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s73d2",
+      "track": 1,
+      "startMs": 95753,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s74",
+      "track": 0,
+      "startMs": 97564,
+      "durationMs": 1829,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s74d2",
+      "track": 1,
+      "startMs": 97564,
+      "durationMs": 1829,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s75",
+      "track": 0,
+      "startMs": 99393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s75d2",
+      "track": 1,
+      "startMs": 99393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s76",
+      "track": -1,
+      "startMs": 101187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50,
+      "anim": "song6"
+    },
+    {
+      "id": "s77",
+      "track": 0,
+      "startMs": 101187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song18"
+    },
+    {
+      "id": "s77d2",
+      "track": 1,
+      "startMs": 101187,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song18"
+    },
+    {
+      "id": "s78",
+      "track": 0,
+      "startMs": 102992,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s78d2",
+      "track": 1,
+      "startMs": 102992,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s79",
+      "track": -1,
+      "startMs": 102992,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s80",
+      "track": -1,
+      "startMs": 104798,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s81",
+      "track": -1,
+      "startMs": 106597,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song8"
+    },
+    {
+      "id": "s82",
+      "track": -1,
+      "startMs": 108379,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song8"
+    },
+    {
+      "id": "s83",
+      "track": -1,
+      "startMs": 110179,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50,
+      "anim": "song3"
+    },
+    {
+      "id": "s84",
+      "track": -1,
+      "startMs": 111984,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50,
+      "anim": "song3"
+    },
+    {
+      "id": "s85",
+      "track": -1,
+      "startMs": 113778,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FF7A00",
+      "zones": [],
+      "speed": 50,
+      "anim": "song17"
+    },
+    {
+      "id": "s86",
+      "track": 0,
+      "startMs": 106597,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s86d2",
+      "track": 1,
+      "startMs": 106597,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s87",
+      "track": 0,
+      "startMs": 108379,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s87d2",
+      "track": 1,
+      "startMs": 108379,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s88",
+      "track": 0,
+      "startMs": 102992,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s88d2",
+      "track": 1,
+      "startMs": 102992,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s89",
+      "track": 0,
+      "startMs": 104798,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s89d2",
+      "track": 1,
+      "startMs": 104798,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s90",
+      "track": 0,
+      "startMs": 106597,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s90d2",
+      "track": 1,
+      "startMs": 106597,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s91",
+      "track": 0,
+      "startMs": 108379,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s91d2",
+      "track": 1,
+      "startMs": 108379,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s92",
+      "track": 0,
+      "startMs": 110179,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s92d2",
+      "track": 1,
+      "startMs": 110179,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s93",
+      "track": 0,
+      "startMs": 111984,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s93d2",
+      "track": 1,
+      "startMs": 111984,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s94",
+      "track": 0,
+      "startMs": 113778,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s94d2",
+      "track": 1,
+      "startMs": 113778,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song0"
+    },
+    {
+      "id": "s95",
+      "track": -1,
+      "startMs": 115572,
+      "durationMs": 882,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s96",
+      "track": 0,
+      "startMs": 116454,
+      "durationMs": 882,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s96d2",
+      "track": 1,
+      "startMs": 116454,
+      "durationMs": 882,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s97",
+      "track": -1,
+      "startMs": 117336,
+      "durationMs": 7204,
+      "effect": "custom",
+      "color": "#1E3AFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 70,
+      "anim": "song15"
+    },
+    {
+      "id": "s98",
+      "track": 0,
+      "startMs": 118242,
+      "durationMs": 6298,
+      "effect": "custom",
+      "color": "#9FE8FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song22"
+    },
+    {
+      "id": "s98d2",
+      "track": 1,
+      "startMs": 118242,
+      "durationMs": 6298,
+      "effect": "custom",
+      "color": "#9FE8FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song22"
+    },
+    {
+      "id": "s99",
+      "track": 0,
+      "startMs": 124540,
+      "durationMs": 894,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s99d2",
+      "track": 1,
+      "startMs": 124540,
+      "durationMs": 894,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s104",
+      "track": -1,
+      "startMs": 131733,
+      "durationMs": 7163,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 70,
+      "anim": "song16"
+    },
+    {
+      "id": "s105",
+      "track": 0,
+      "startMs": 131733,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s105d2",
+      "track": 1,
+      "startMs": 131733,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s106",
+      "track": 0,
+      "startMs": 133509,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s106d2",
+      "track": 1,
+      "startMs": 133509,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s107",
+      "track": 0,
+      "startMs": 135309,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s107d2",
+      "track": 1,
+      "startMs": 135309,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s108",
+      "track": 0,
+      "startMs": 137114,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s108d2",
+      "track": 1,
+      "startMs": 137114,
+      "durationMs": 1782,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [
+        "b",
+        "c"
+      ],
+      "speed": 50,
+      "anim": "song21"
+    },
+    {
+      "id": "s109",
+      "track": -1,
+      "startMs": 138896,
+      "durationMs": 3617,
+      "effect": "custom",
+      "color": "#22FF66",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song13"
+    },
+    {
+      "id": "s110",
+      "track": -1,
+      "startMs": 142513,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song12"
+    },
+    {
+      "id": "s111",
+      "track": -1,
+      "startMs": 144312,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song12"
+    },
+    {
+      "id": "s112",
+      "track": -1,
+      "startMs": 146112,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song12"
+    },
+    {
+      "id": "s113",
+      "track": 0,
+      "startMs": 142513,
+      "durationMs": 5398,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s113d2",
+      "track": 1,
+      "startMs": 142513,
+      "durationMs": 5398,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a",
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s114",
+      "track": -1,
+      "startMs": 147911,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song13"
+    },
+    {
+      "id": "s115",
+      "track": 0,
+      "startMs": 148805,
+      "durationMs": 894,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s115d2",
+      "track": 1,
+      "startMs": 148805,
+      "durationMs": 894,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s116",
+      "track": -1,
+      "startMs": 149699,
+      "durationMs": 7181,
+      "effect": "custom",
+      "color": "#FF5FD0",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 50,
+      "anim": "song7"
+    },
+    {
+      "id": "s117",
+      "track": 0,
+      "startMs": 149699,
+      "durationMs": 7181,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s117d2",
+      "track": 1,
+      "startMs": 149699,
+      "durationMs": 7181,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song9"
+    },
+    {
+      "id": "s118",
+      "track": 0,
+      "startMs": 152828,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s118d2",
+      "track": 1,
+      "startMs": 152828,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s119",
+      "track": -1,
+      "startMs": 156880,
+      "durationMs": 3599,
+      "effect": "custom",
+      "color": "#FFB800",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 80,
+      "anim": "song16"
+    },
+    {
+      "id": "s120",
+      "track": -1,
+      "startMs": 160479,
+      "durationMs": 3146,
+      "effect": "custom",
+      "color": "#FFB800",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song13"
+    },
+    {
+      "id": "s121",
+      "track": 0,
+      "startMs": 161837,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s121d2",
+      "track": 1,
+      "startMs": 161837,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FFB800",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s122",
+      "track": 0,
+      "startMs": 163625,
+      "durationMs": 441,
+      "effect": "blackout",
+      "color": "#000000",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "s122d2",
+      "track": 1,
+      "startMs": 163625,
+      "durationMs": 441,
+      "effect": "blackout",
+      "color": "#000000",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "s123",
+      "track": 0,
+      "startMs": 164066,
+      "durationMs": 912,
+      "effect": "custom",
+      "color": "#FFB800",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s123d2",
+      "track": 1,
+      "startMs": 164066,
+      "durationMs": 912,
+      "effect": "custom",
+      "color": "#FFB800",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s124",
+      "track": -1,
+      "startMs": 164066,
+      "durationMs": 1812,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song12"
+    },
+    {
+      "id": "s138",
+      "track": 0,
+      "startMs": 164066,
+      "durationMs": 1812,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s138d2",
+      "track": 1,
+      "startMs": 164066,
+      "durationMs": 1812,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s139",
+      "track": 0,
+      "startMs": 165878,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s139d2",
+      "track": 1,
+      "startMs": 165878,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s140",
+      "track": 0,
+      "startMs": 167677,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s140d2",
+      "track": 1,
+      "startMs": 167677,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s141",
+      "track": 0,
+      "startMs": 169477,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s141d2",
+      "track": 1,
+      "startMs": 169477,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s142",
+      "track": 0,
+      "startMs": 171276,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s142d2",
+      "track": 1,
+      "startMs": 171276,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s143",
+      "track": 0,
+      "startMs": 173070,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s143d2",
+      "track": 1,
+      "startMs": 173070,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s144",
+      "track": 0,
+      "startMs": 174864,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s144d2",
+      "track": 1,
+      "startMs": 174864,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s145",
+      "track": 0,
+      "startMs": 176657,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s145d2",
+      "track": 1,
+      "startMs": 176657,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s146",
+      "track": 0,
+      "startMs": 178463,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s146d2",
+      "track": 1,
+      "startMs": 178463,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s147",
+      "track": 0,
+      "startMs": 180257,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s147d2",
+      "track": 1,
+      "startMs": 180257,
+      "durationMs": 1799,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s148",
+      "track": 0,
+      "startMs": 182056,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s148d2",
+      "track": 1,
+      "startMs": 182056,
+      "durationMs": 1788,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s149",
+      "track": 0,
+      "startMs": 183844,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s149d2",
+      "track": 1,
+      "startMs": 183844,
+      "durationMs": 1805,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s150",
+      "track": 0,
+      "startMs": 185649,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s150d2",
+      "track": 1,
+      "startMs": 185649,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s151",
+      "track": 0,
+      "startMs": 187443,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s151d2",
+      "track": 1,
+      "startMs": 187443,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s152",
+      "track": 0,
+      "startMs": 174864,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s152d2",
+      "track": 1,
+      "startMs": 174864,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s153",
+      "track": 0,
+      "startMs": 176657,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s153d2",
+      "track": 1,
+      "startMs": 176657,
+      "durationMs": 1806,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song10"
+    },
+    {
+      "id": "s154",
+      "track": -1,
+      "startMs": 189237,
+      "durationMs": 2693,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song18"
+    },
+    {
+      "id": "s155",
+      "track": 0,
+      "startMs": 189237,
+      "durationMs": 2693,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song6"
+    },
+    {
+      "id": "s155d2",
+      "track": 1,
+      "startMs": 189237,
+      "durationMs": 2693,
+      "effect": "custom",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song6"
+    },
+    {
+      "id": "s156",
+      "track": -1,
+      "startMs": 191930,
+      "durationMs": 889,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song14"
+    },
+    {
+      "id": "s157",
+      "track": 0,
+      "startMs": 192819,
+      "durationMs": 911,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s157d2",
+      "track": 1,
+      "startMs": 192819,
+      "durationMs": 911,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s158",
+      "track": -1,
+      "startMs": 192819,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50,
+      "anim": "song2"
+    },
+    {
+      "id": "s164",
+      "track": 0,
+      "startMs": 192819,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s164d2",
+      "track": 1,
+      "startMs": 192819,
+      "durationMs": 1811,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s165",
+      "track": 0,
+      "startMs": 194630,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s165d2",
+      "track": 1,
+      "startMs": 194630,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s166",
+      "track": 0,
+      "startMs": 196423,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s166d2",
+      "track": 1,
+      "startMs": 196423,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s167",
+      "track": 0,
+      "startMs": 198223,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s167d2",
+      "track": 1,
+      "startMs": 198223,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s168",
+      "track": 0,
+      "startMs": 200023,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s168d2",
+      "track": 1,
+      "startMs": 200023,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s169",
+      "track": 0,
+      "startMs": 201799,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s169d2",
+      "track": 1,
+      "startMs": 201799,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "g",
+        "h"
+      ],
+      "speed": 50,
+      "anim": "song27"
+    },
+    {
+      "id": "s170",
+      "track": 0,
+      "startMs": 194630,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s170d2",
+      "track": 1,
+      "startMs": 194630,
+      "durationMs": 1793,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s171",
+      "track": 0,
+      "startMs": 196423,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s171d2",
+      "track": 1,
+      "startMs": 196423,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s172",
+      "track": 0,
+      "startMs": 198223,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s172d2",
+      "track": 1,
+      "startMs": 198223,
+      "durationMs": 1800,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s173",
+      "track": 0,
+      "startMs": 200023,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s173d2",
+      "track": 1,
+      "startMs": 200023,
+      "durationMs": 1776,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s174",
+      "track": 0,
+      "startMs": 201799,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s174d2",
+      "track": 1,
+      "startMs": 201799,
+      "durationMs": 1794,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [
+        "a"
+      ],
+      "speed": 50,
+      "anim": "song19"
+    },
+    {
+      "id": "s175",
+      "track": 0,
+      "startMs": 204945,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s175d2",
+      "track": 1,
+      "startMs": 204945,
+      "durationMs": 900,
+      "effect": "custom",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s176",
+      "track": 0,
+      "startMs": 205845,
+      "durationMs": 1335,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s176d2",
+      "track": 1,
+      "startMs": 205845,
+      "durationMs": 1335,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50,
+      "anim": "song23"
+    },
+    {
+      "id": "s177",
+      "track": -1,
+      "startMs": 207180,
+      "durationMs": 2380,
+      "effect": "custom",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50,
+      "anim": "song26"
+    },
+    {
+      "id": "t0",
+      "track": -1,
+      "startMs": 36316,
+      "durationMs": 1817,
+      "effect": "custom",
+      "anim": "stage10",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t1",
+      "track": -1,
+      "startMs": 38133,
+      "durationMs": 1788,
+      "effect": "custom",
+      "anim": "stage2",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t2",
+      "track": -1,
+      "startMs": 39921,
+      "durationMs": 1811,
+      "effect": "custom",
+      "anim": "stage1",
+      "color": "#FFFFFF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t3",
+      "track": -1,
+      "startMs": 41732,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage3",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t4",
+      "track": -1,
+      "startMs": 43532,
+      "durationMs": 1834,
+      "effect": "custom",
+      "anim": "stage10",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t5",
+      "track": -1,
+      "startMs": 45366,
+      "durationMs": 1805,
+      "effect": "custom",
+      "anim": "stage2",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t6",
+      "track": -1,
+      "startMs": 47171,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage14",
+      "color": "#FFFFFF",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t7",
+      "track": -1,
+      "startMs": 63379,
+      "durationMs": 7198,
+      "effect": "custom",
+      "anim": "stage9",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 30
+    },
+    {
+      "id": "t8",
+      "track": -1,
+      "startMs": 83209,
+      "durationMs": 3576,
+      "effect": "custom",
+      "anim": "stage8",
+      "color": "#FFB800",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t9",
+      "track": -1,
+      "startMs": 90372,
+      "durationMs": 1823,
+      "effect": "custom",
+      "anim": "stage0",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t10",
+      "track": -1,
+      "startMs": 92195,
+      "durationMs": 1765,
+      "effect": "custom",
+      "anim": "stage6",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t11",
+      "track": -1,
+      "startMs": 93960,
+      "durationMs": 1793,
+      "effect": "custom",
+      "anim": "stage11",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t12",
+      "track": -1,
+      "startMs": 95753,
+      "durationMs": 1811,
+      "effect": "custom",
+      "anim": "stage12",
+      "color": "#FF1020",
+      "color2": "#FF7A00",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t13",
+      "track": -1,
+      "startMs": 97564,
+      "durationMs": 1829,
+      "effect": "custom",
+      "anim": "stage0",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t14",
+      "track": -1,
+      "startMs": 99393,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage6",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t15",
+      "track": -1,
+      "startMs": 124540,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage1",
+      "color": "#22FF66",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t16",
+      "track": -1,
+      "startMs": 126340,
+      "durationMs": 1799,
+      "effect": "custom",
+      "anim": "stage3",
+      "color": "#22FF66",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t17",
+      "track": -1,
+      "startMs": 128139,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage5",
+      "color": "#00E5FF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t18",
+      "track": -1,
+      "startMs": 129939,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage2",
+      "color": "#22FF66",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t19",
+      "track": -1,
+      "startMs": 165878,
+      "durationMs": 1799,
+      "effect": "custom",
+      "anim": "stage3",
+      "color": "#FFB800",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t20",
+      "track": -1,
+      "startMs": 167677,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage10",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t21",
+      "track": -1,
+      "startMs": 169477,
+      "durationMs": 1799,
+      "effect": "custom",
+      "anim": "stage0",
+      "color": "#FFB800",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t22",
+      "track": -1,
+      "startMs": 171276,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage2",
+      "color": "#FF1FA8",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t23",
+      "track": -1,
+      "startMs": 173070,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage12",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t24",
+      "track": -1,
+      "startMs": 174864,
+      "durationMs": 1793,
+      "effect": "custom",
+      "anim": "stage6",
+      "color": "#FFB800",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t25",
+      "track": -1,
+      "startMs": 176657,
+      "durationMs": 1806,
+      "effect": "custom",
+      "anim": "stage1",
+      "color": "#FFFFFF",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t26",
+      "track": -1,
+      "startMs": 178463,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage7",
+      "color": "#FFB800",
+      "color2": "#8B2BFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t27",
+      "track": -1,
+      "startMs": 180257,
+      "durationMs": 1799,
+      "effect": "custom",
+      "anim": "stage5",
+      "color": "#FFFFFF",
+      "color2": "#000000",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t28",
+      "track": -1,
+      "startMs": 182056,
+      "durationMs": 1788,
+      "effect": "custom",
+      "anim": "stage11",
+      "color": "#FF1FA8",
+      "color2": "#00E5FF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t29",
+      "track": -1,
+      "startMs": 183844,
+      "durationMs": 1805,
+      "effect": "custom",
+      "anim": "stage10",
+      "color": "#FFB800",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t30",
+      "track": -1,
+      "startMs": 185649,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage3",
+      "color": "#00E5FF",
+      "color2": "#FF1FA8",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t31",
+      "track": -1,
+      "startMs": 187443,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage13",
+      "color": "#FFFFFF",
+      "color2": "#120A5A",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t32",
+      "track": -1,
+      "startMs": 194630,
+      "durationMs": 1793,
+      "effect": "custom",
+      "anim": "stage10",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t33",
+      "track": -1,
+      "startMs": 196423,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage12",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t34",
+      "track": -1,
+      "startMs": 198223,
+      "durationMs": 1800,
+      "effect": "custom",
+      "anim": "stage6",
+      "color": "#FF1020",
+      "color2": "#FFFFFF",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t35",
+      "track": -1,
+      "startMs": 200023,
+      "durationMs": 1776,
+      "effect": "custom",
+      "anim": "stage3",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    },
+    {
+      "id": "t36",
+      "track": -1,
+      "startMs": 201799,
+      "durationMs": 1794,
+      "effect": "custom",
+      "anim": "stage0",
+      "color": "#FFFFFF",
+      "color2": "#FF1020",
+      "zones": [],
+      "speed": 50
+    }
+  ],
+  "animations": [
+    {
+      "id": "song0",
+      "name": "Beat Flash",
+      "code": "// Bar clip: a punch of colour 1 on every beat, fading to a glow of colour 2.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat k = pow(1 - p, 2.5);\nr = r1 * k + r2 * (1 - k) * 0.25;\ng = g1 * k + g2 * (1 - k) * 0.25;\nb = b1 * k + b2 * (1 - k) * 0.25;\n"
+    },
+    {
+      "id": "song1",
+      "name": "Bass Rise",
+      "code": "// Bar clip: every kick throws light up from the feet; colour 2 stays as a dim base.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat top = 255 - p * 330;\nfloat k = 0;\nif (y > top) k = (1 - p) * clamp((y - top) / 60, 0, 1);\nr = r2 * 0.12 + (r1 - r2 * 0.12) * k;\ng = g2 * 0.12 + (g1 - g2 * 0.12) * k;\nb = b2 * 0.12 + (b1 - b2 * 0.12) * k;\n"
+    },
+    {
+      "id": "song2",
+      "name": "Left Right Bounce",
+      "code": "// Bar clip: left half on one beat (colour 1), right half on the next (colour 2).\nfloat B = dur / 4;\nfloat beat = floor(t / B);\nfloat p = fmod(t, B) / B;\nfloat k = pow(1 - p, 1.6);\nfloat left = 0;\nif (x < 128) left = 1;\nif (fmod(beat, 2) < 1) {\n  r = r1 * k * left; g = g1 * k * left; b = b1 * k * left;\n} else {\n  r = r2 * k * (1 - left); g = g2 * k * (1 - left); b = b2 * k * (1 - left);\n}\n"
+    },
+    {
+      "id": "song3",
+      "name": "Segment Hop",
+      "code": "// Bar clip: one segment flashes per half beat, hat to shoes; the rest glow in colour 2.\nfloat B = dur / 4;\nfloat step = floor(t / (B / 2));\nfloat p = fmod(t, B / 2) / (B / 2);\nfloat k = 0.12;\nif (fmod(step, 8) == seg) k = 1 - p * 0.6;\nif (fmod(step, 8) == seg) { r = r1 * k; g = g1 * k; b = b1 * k; }\nelse { r = r2 * k; g = g2 * k; b = b2 * k; }\n"
+    },
+    {
+      "id": "song4",
+      "name": "Head To Toe",
+      "code": "// Bar clip: segments fill one by one from hat to shoes over the bar, flashing on each beat.\nfloat B = dur / 4;\nfloat fill = floor(t / (B / 2));\nfloat p = fmod(t, B) / B;\nfloat k = 0.55 + 0.45 * pow(1 - p, 2);\nif (seg <= fill) { r = r1 * k; g = g1 * k; b = b1 * k; }\nelse { r = r2 * 0.1; g = g2 * 0.1; b = b2 * 0.1; }\n"
+    },
+    {
+      "id": "song5",
+      "name": "Comets",
+      "code": "// Three comets per strip, one lap every two beats (bar clip), tails in colour 2.\nfloat B = dur / 4;\nfloat u = fmod(i / n * 3 - t / (B * 2) + 100, 1);\nfloat k = pow(u, 5);\nfloat tail = pow(u, 1.5) * 0.18;\nr = r1 * k + r2 * tail;\ng = g1 * k + g2 * tail;\nb = b1 * k + b2 * tail;\n"
+    },
+    {
+      "id": "song6",
+      "name": "Scanner",
+      "code": "// A bright line sweeps head to feet and back every bar.\nfloat B = dur / 4;\nfloat u = fmod(t / (B * 4), 1);\nfloat pos = abs(u * 2 - 1) * 255;\nfloat k = clamp(1 - abs(y - pos) / 28, 0, 1);\nr = r1 * k + r2 * 0.08;\ng = g1 * k + g2 * 0.08;\nb = b1 * k + b2 * 0.08;\n"
+    },
+    {
+      "id": "song7",
+      "name": "Plasma",
+      "code": "// Slow liquid blend of colour 1 and colour 2 over the body.\nfloat v = sin(x / 38.0 + t / 900.0) + sin(y / 30.0 - t / 1300.0) + sin((x + y) / 55.0 + t / 700.0);\nfloat u = (v + 3) / 6;\nfloat k = 0.35 + 0.65 * u;\nr = (r1 * u + r2 * (1 - u)) * k;\ng = (g1 * u + g2 * (1 - u)) * k;\nb = (b1 * u + b2 * (1 - u)) * k;\n"
+    },
+    {
+      "id": "song8",
+      "name": "Body Fire",
+      "code": "// Flames licking up from the shoes; hotter (whiter) low down.\nfloat heat = noise(i + seg * 300, t / 55) * 0.55 + (y / 255) * 0.75 - 0.25;\nheat = clamp(heat, 0, 1);\nr = 255 * heat;\ng = 150 * heat * heat;\nb = 40 * heat * heat * heat;\n"
+    },
+    {
+      "id": "song9",
+      "name": "Starfield",
+      "code": "// Soft stars of colour 1 twinkling over a faint colour 2 sky.\nfloat ph = noise(i + seg * 311, 7);\nfloat w = wave(fmod(t / 1700.0 + ph * 5, 1));\nfloat k = pow(w, 10);\nif (noise(i + seg * 97, 3) < 0.55) k = 0;\nr = r2 * 0.06 + r1 * k;\ng = g2 * 0.06 + g1 * k;\nb = b2 * 0.06 + b1 * k;\n"
+    },
+    {
+      "id": "song10",
+      "name": "Sparkle Burst",
+      "code": "// Bar clip: a burst of colour 1 sparkles on each beat over whatever is below.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat v = noise(i + seg * 997, floor(t / B));\nif (v > 0.62) {\n  float k = pow(1 - p, 2) * (v - 0.62) / 0.38 * 1.6;\n  k = clamp(k, 0, 1);\n  r = r + (r1 - r) * k; g = g + (g1 - g) * k; b = b + (b1 - b) * k;\n}\n"
+    },
+    {
+      "id": "song11",
+      "name": "Ripple Beat",
+      "code": "// Bar clip: a ring of colour 1 spreads out from the chest on every beat.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat d = sqrt((x - 128) * (x - 128) + (y - 85) * (y - 85));\nfloat k = clamp(1 - abs(d - p * 260) / 30, 0, 1) * (1 - p * 0.7);\nr = r2 * 0.1 + (r1 - r2 * 0.1) * k;\ng = g2 * 0.1 + (g1 - g2 * 0.1) * k;\nb = b2 * 0.1 + (b1 - b2 * 0.1) * k;\n"
+    },
+    {
+      "id": "song12",
+      "name": "Rainbow Beat",
+      "code": "// Bar clip: a rainbow along each strip that jumps colour and flashes on every beat.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat h = floor(t / B) * 0.137 + i / n * 0.35 + seg * 0.05;\nfloat k = 0.3 + 0.7 * pow(1 - p, 2);\nr = hueR(h) * k; g = hueG(h) * k; b = hueB(h) * k;\n"
+    },
+    {
+      "id": "song13",
+      "name": "Riser Fill",
+      "code": "// Build-up: colour 1 fills the body from the feet up over the clip, with sparkles of colour 2 getting faster.\nfloat u = t / dur;\nfloat lit = 0;\nif (y > 255 * (1 - u)) lit = 1;\nfloat rate = 3 + 30 * u * u;\nfloat s = noise(i + seg * 131, floor(t / 1000.0 * rate));\nfloat k = lit * (0.35 + 0.65 * u);\nr = r1 * k; g = g1 * k; b = b1 * k;\nif (s > 0.9 - u * 0.15) { r = r2; g = g2; b = b2; }\n"
+    },
+    {
+      "id": "song14",
+      "name": "Strobe Build",
+      "code": "// Build-up: colour 1 strobes from 2 to 16 flashes a second over the clip.\nfloat s = t / 1000.0;\nfloat L = dur / 1000.0;\nfloat ph = 2 * s + 7 * s * s / L;\nif (fmod(ph, 1) < 0.35) { r = r1; g = g1; b = b1; }\nelse { r = r2 * 0.05; g = g2 * 0.05; b = b2 * 0.05; }\n"
+    },
+    {
+      "id": "song15",
+      "name": "Breathing Glow",
+      "code": "// Slow breathing, colour 1 at the head blending to colour 2 at the feet; fades in at the start.\nfloat lap = 4000 - speed * 30;\nfloat k = 0.12 + 0.88 * wave(t / lap);\nfloat u = y / 255;\nk = k * clamp(t / 3000.0, 0, 1);\nr = (r1 * (1 - u) + r2 * u) * k;\ng = (g1 * (1 - u) + g2 * u) * k;\nb = (b1 * (1 - u) + b2 * u) * k;\n"
+    },
+    {
+      "id": "song16",
+      "name": "Gradient Flow",
+      "code": "// Bands of colour 1 and colour 2 flowing down the body.\nfloat lap = 4000 - speed * 30;\nfloat u = wave(fmod(y / 255 * 1.5 - t / lap + 10, 1));\nr = r1 * u + r2 * (1 - u);\ng = g1 * u + g2 * (1 - u);\nb = b1 * u + b2 * (1 - u);\n"
+    },
+    {
+      "id": "song17",
+      "name": "Zipper",
+      "code": "// Bar clip: odd and even LEDs swap between colour 1 and colour 2 every half beat.\nfloat B = dur / 4;\nfloat e = floor(t / (B / 2));\nfloat p = fmod(t, B / 2) / (B / 2);\nfloat k = 0.4 + 0.6 * (1 - p);\nif (fmod(i + e, 2) < 1) { r = r1 * k; g = g1 * k; b = b1 * k; }\nelse { r = r2 * k * 0.5; g = g2 * k * 0.5; b = b2 * k * 0.5; }\n"
+    },
+    {
+      "id": "song18",
+      "name": "Lightning",
+      "code": "// Random lightning strikes of colour 1 on single segments, over a faint colour 2.\nfloat slot = floor(t / 80);\nfloat hit = noise(3, slot);\nfloat which = floor(noise(5, slot) * 8);\nr = r2 * 0.07; g = g2 * 0.07; b = b2 * 0.07;\nif (hit > 0.8 && which == seg) { r = r1; g = g1; b = b1; }\nif (hit > 0.97) { r = r1; g = g1; b = b1; }\n"
+    },
+    {
+      "id": "song19",
+      "name": "Snare Hits",
+      "code": "// Bar clip: flashes colour 1 on beats 2 and 4 over whatever is below.\nfloat B = dur / 4;\nfloat beat = floor(t / B);\nfloat p = fmod(t, B) / B;\nif (fmod(beat, 2) >= 1) {\n  float k = pow(1 - p, 4);\n  r = r + (r1 - r) * k; g = g + (g1 - g) * k; b = b + (b1 - b) * k;\n}\n"
+    },
+    {
+      "id": "song20",
+      "name": "Rainbow Spiral",
+      "code": "// Diagonal rainbow bands turning around the body, a lap per bar.\nfloat B = dur / 4;\nfloat h = fmod(x / 255 * 0.6 + y / 255 * 0.8 - t / (B * 4) + 10, 1);\nr = hueR(h); g = hueG(h); b = hueB(h);\n"
+    },
+    {
+      "id": "song21",
+      "name": "Equalizer",
+      "code": "// Bar clip: each segment jumps to a new level every half beat, like a VU meter; colour 1 low, colour 2 at the top.\nfloat B = dur / 4;\nfloat step = floor(t / (B / 2));\nfloat p = fmod(t, B / 2) / (B / 2);\nfloat lvl = (0.35 + 0.65 * noise(seg, step)) * (1 - p * 0.45);\nfloat u = i / n;\nif (u < lvl) {\n  float m = u / lvl;\n  r = r1 * (1 - m) + r2 * m; g = g1 * (1 - m) + g2 * m; b = b1 * (1 - m) + b2 * m;\n} else { r = 0; g = 0; b = 0; }\n"
+    },
+    {
+      "id": "song22",
+      "name": "Pixel Rain",
+      "code": "// Drops of colour 1 falling down the body over a faint colour 2.\nfloat col = floor(x / 18);\nfloat pos = fmod(t / 900.0 + noise(col, 3) * 3, 1) * 320 - 30;\nfloat k = 0;\nif (y <= pos) k = clamp(1 - (pos - y) / 70, 0, 1);\nr = r2 * 0.06 + r1 * k; g = g2 * 0.06 + g1 * k; b = b2 * 0.06 + b1 * k;\n"
+    },
+    {
+      "id": "song23",
+      "name": "Shockwave Hit",
+      "code": "// One hit: white flash that turns colour 1 and rolls out from the belt, dying away by the clip end.\nfloat p = t / dur;\nfloat d = abs(y - 140);\nfloat front = p * 400;\nfloat k = 0;\nif (d < front) k = pow(1 - p, 1.4);\nfloat w = clamp(1 - p * 5, 0, 1);\nr = (r1 + (255 - r1) * w) * k;\ng = (g1 + (255 - g1) * w) * k;\nb = (b1 + (255 - b1) * w) * k;\n"
+    },
+    {
+      "id": "song24",
+      "name": "Mirror Wave",
+      "code": "// Waves of colour 1 run out from the middle of the body to both sides (bar clip, one wave per beat).\nfloat B = dur / 4;\nfloat k = pow(wave(abs(x - 128) / 128.0 * 1.5 - t / B + 10), 3);\nr = r1 * k + r2 * (1 - k) * 0.15;\ng = g1 * k + g2 * (1 - k) * 0.15;\nb = b1 * k + b2 * (1 - k) * 0.15;\n"
+    },
+    {
+      "id": "song25",
+      "name": "Swap Halves",
+      "code": "// Bar clip: top half colour 1, bottom half colour 2; they swap every two beats with a flash.\nfloat B = dur / 4;\nfloat half = floor(t / (B * 2));\nfloat p = fmod(t, B) / B;\nfloat k = 0.5 + 0.5 * pow(1 - p, 3);\nfloat top = 0;\nif (y < 128) top = 1;\nif (fmod(half, 2) >= 1) top = 1 - top;\nr = (r1 * top + r2 * (1 - top)) * k;\ng = (g1 * top + g2 * (1 - top)) * k;\nb = (b1 * top + b2 * (1 - top)) * k;\n"
+    },
+    {
+      "id": "song26",
+      "name": "Final Fade",
+      "code": "// The ending: colour 1 dims to black over the clip while the last sparkles of colour 2 die out.\nfloat u = t / dur;\nfloat k = pow(1 - u, 2);\nr = r1 * k; g = g1 * k; b = b1 * k;\nif (noise(i + seg * 53, floor(t / 90)) > 0.93 + u * 0.07) { r = r2 * (1 - u); g = g2 * (1 - u); b = b2 * (1 - u); }\n"
+    },
+    {
+      "id": "song27",
+      "name": "Heartbeat",
+      "code": "// Bar clip: a double thump of colour 1 on beats 1 and 3, over a faint colour 2.\nfloat B = dur / 4;\nfloat p = fmod(t, B * 2) / (B * 2);\nfloat k = 0;\nif (p < 0.12) k = wave(p / 0.24);\nelse if (p > 0.18 && p < 0.3) k = wave((p - 0.18) / 0.24) * 0.6;\nr = r2 * 0.08 + r1 * k; g = g2 * 0.08 + g1 * k; b = b2 * 0.08 + b1 * k;\n"
+    },
+    {
+      "id": "stage0",
+      "name": "Stage · pass the light",
+      "code": "// A ball of colour 1 travels across all the dancers, left to right, once per clip.\nfloat X = (dancer + x / 255) / dancers;   // place on stage: 0 left .. 1 right\nfloat pos = t / dur * 1.2 - 0.1;\nfloat d = abs(X - pos) * dancers;          // distance in bodies\nfloat k = clamp(1 - d * 2.2, 0, 1);\nk = k * k;\nr = r2 * 0.06 + r1 * k;\ng = g2 * 0.06 + g1 * k;\nb = b2 * 0.06 + b1 * k;\n"
+    },
+    {
+      "id": "stage1",
+      "name": "Stage · ping-pong",
+      "code": "// Bar clip: the ball bounces from one end of the line to the other and back, every bar.\nfloat X = (dancer + x / 255) / dancers;\nfloat B = dur / 4;\nfloat pos = abs(fmod(t / (B * 4), 1) * 2 - 1);\nfloat k = clamp(1 - abs(X - pos) * dancers * 2.5, 0, 1);\nr = r2 * 0.06 + r1 * k * k;\ng = g2 * 0.06 + g1 * k * k;\nb = b2 * 0.06 + b1 * k * k;\n"
+    },
+    {
+      "id": "stage2",
+      "name": "Stage · domino",
+      "code": "// Bar clip: each beat lights the next dancer in line, like falling dominoes.\nfloat B = dur / 4;\nfloat beat = floor(t / B);\nfloat p = fmod(t, B) / B;\nfloat k = 0.06;\nif (fmod(beat, dancers) == dancer) k = pow(1 - p, 1.5);\nr = r1 * k; g = g1 * k; b = b1 * k;\n"
+    },
+    {
+      "id": "stage3",
+      "name": "Stage · call and response",
+      "code": "// Bar clip: dancers 1, 3, 5… flash colour 1 on beats 1 and 3; dancers 2, 4… answer in colour 2 on beats 2 and 4.\nfloat B = dur / 4;\nfloat beat = floor(t / B);\nfloat p = fmod(t, B) / B;\nfloat k = pow(1 - p, 2);\nif (fmod(dancer, 2) < 1) {\n  if (fmod(beat, 2) < 1) { r = r1 * k; g = g1 * k; b = b1 * k; } else { r = 0; g = 0; b = 0; }\n} else {\n  if (fmod(beat, 2) >= 1) { r = r2 * k; g = g2 * k; b = b2 * k; } else { r = 0; g = 0; b = 0; }\n}\n"
+    },
+    {
+      "id": "stage4",
+      "name": "Stage · sweep across",
+      "code": "// A wall of colour 1 sweeps over the whole line during the clip, leaving colour 2 behind it.\nfloat X = (dancer + x / 255) / dancers;\nfloat pos = t / dur * 1.1;\nfloat edge = clamp(1 - abs(X - pos) * dancers * 4, 0, 1);\nfloat behind = 0;\nif (X < pos) behind = 0.35;\nr = r2 * behind + (r1 - r2 * behind) * edge;\ng = g2 * behind + (g1 - g2 * behind) * edge;\nb = b2 * behind + (b1 - b2 * behind) * edge;\n"
+    },
+    {
+      "id": "stage5",
+      "name": "Stage · meet in the middle",
+      "code": "// Bar clip: two bands start at both ends of the line and meet in the centre on every bar.\nfloat X = (dancer + x / 255) / dancers;\nfloat B = dur / 4;\nfloat p = fmod(t / (B * 4), 1);\nfloat d = min(abs(X - p * 0.5), abs(X - (1 - p * 0.5)));\nfloat k = clamp(1 - d * dancers * 3, 0, 1);\nif (p > 0.9) k = max(k, (p - 0.9) * 10);   // flash together as they meet\nr = r1 * k; g = g1 * k; b = b1 * k;\n"
+    },
+    {
+      "id": "stage6",
+      "name": "Stage · burst from centre",
+      "code": "// Bar clip: a ring of colour 1 bursts out from the middle of the line to both ends on every beat.\nfloat X = (dancer + x / 255) / dancers;\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat d = abs(X - 0.5);\nfloat k = clamp(1 - abs(d - p * 0.6) * dancers * 4, 0, 1) * (1 - p * 0.6);\nr = r2 * 0.08 + r1 * k; g = g2 * 0.08 + g1 * k; b = b2 * 0.08 + b1 * k;\n"
+    },
+    {
+      "id": "stage7",
+      "name": "Stage · spotlight soloist",
+      "code": "// One dancer is the soloist (colour 1, breathing) while the others glow dim in colour 2; it moves on every 2 beats (bar clip).\nfloat B = dur / 4;\nfloat solo = fmod(floor(t / (B * 2)), dancers);\nfloat k = 0.55 + 0.45 * wave(t / (B * 2));\nif (solo == dancer) { r = r1 * k; g = g1 * k; b = b1 * k; }\nelse { r = r2 * 0.12; g = g2 * 0.12; b = b2 * 0.12; }\n"
+    },
+    {
+      "id": "stage8",
+      "name": "Stage · snake through bodies",
+      "code": "// One line of light climbs up Dancer 1, comes down Dancer 2, climbs up Dancer 3… over the clip.\nfloat g0 = t / dur * dancers;              // which body the snake is in, and how far\nfloat local = g0 - dancer;\nfloat k = 0;\nif (local >= 0 && local < 1) {\n  float level = 255 - local * 255;         // even dancers: feet to head\n  if (fmod(dancer, 2) >= 1) level = local * 255;   // odd dancers: head to feet\n  k = clamp(1 - abs(y - level) / 40, 0, 1);\n}\nif (local >= 1) k = 0.12;                  // bodies already passed keep a glow\nr = r1 * k; g = g1 * k; b = b1 * k;\n"
+    },
+    {
+      "id": "stage9",
+      "name": "Stage · rainbow across",
+      "code": "// One rainbow spread over the whole line, rolling from left to right.\nfloat X = (dancer + x / 255) / dancers;\nfloat lap = 4000 - speed * 30;\nfloat h = X * 0.8 - t / lap;\nr = hueR(h); g = hueG(h); b = hueB(h);\n"
+    },
+    {
+      "id": "stage10",
+      "name": "Stage · echo kick",
+      "code": "// Bar clip: every kick throws light up from the feet, each dancer a quarter beat after the one before.\nfloat B = dur / 4;\nfloat tt = t - dancer * B / 4;\nfloat p = fmod(tt + B * 8, B) / B;\nfloat top = 255 - p * 330;\nfloat k = 0;\nif (tt >= 0 && y > top) k = (1 - p) * clamp((y - top) / 60, 0, 1);\nr = r2 * 0.1 + (r1 - r2 * 0.1) * k;\ng = g2 * 0.1 + (g1 - g2 * 0.1) * k;\nb = b2 * 0.1 + (b1 - b2 * 0.1) * k;\n"
+    },
+    {
+      "id": "stage11",
+      "name": "Stage · mirror pairs",
+      "code": "// Bar clip: dancers at the same distance from the centre match (outer pair, inner pair…), flashing on the beat.\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat m = floor(abs(dancer - (dancers - 1) / 2.0) + 0.25);   // 0 = centre pair\nfloat k = pow(1 - p, 2);\nif (fmod(m + floor(t / B), 2) < 1) { r = r1 * k; g = g1 * k; b = b1 * k; }\nelse { r = r2 * k * 0.6; g = g2 * k * 0.6; b = b2 * k * 0.6; }\n"
+    },
+    {
+      "id": "stage12",
+      "name": "Stage · team split",
+      "code": "// Bar clip: the left half of the line is colour 1, the right half colour 2; they swap every 2 beats with a flash.\nfloat X = (dancer + x / 255) / dancers;\nfloat B = dur / 4;\nfloat p = fmod(t, B) / B;\nfloat left = 0;\nif (X < 0.5) left = 1;\nif (fmod(floor(t / (B * 2)), 2) >= 1) left = 1 - left;\nfloat k = 0.5 + 0.5 * pow(1 - p, 3);\nr = (r1 * left + r2 * (1 - left)) * k;\ng = (g1 * left + g2 * (1 - left)) * k;\nb = (b1 * left + b2 * (1 - left)) * k;\n"
+    },
+    {
+      "id": "stage13",
+      "name": "Stage · stadium wave",
+      "code": "// The crowd wave: as the wave passes each dancer, their light \"stands up\" from feet to head and sits back down.\nfloat X = (dancer + x / 255) / dancers;\nfloat pos = t / dur * 1.4 - 0.2;\nfloat u = (pos - X) * dancers * 1.5;        // 0..1 while the wave is on this spot\nfloat k = 0;\nif (u > 0 && u < 1) {\n  float h = wave(u * 0.5) * 255;            // how high the light stands\n  if (255 - y < h) k = 1;\n}\nr = r2 * 0.06 + r1 * k; g = g2 * 0.06 + g1 * k; b = b2 * 0.06 + b1 * k;\n"
+    },
+    {
+      "id": "stage14",
+      "name": "Stage · lightning strikes",
+      "code": "// Lightning of colour 1 hits one random dancer and segment at a time.\nfloat slot = floor(t / 90);\nfloat who = floor(noise(11, slot) * dancers);\nfloat part = floor(noise(13, slot) * 8);\nr = r2 * 0.06; g = g2 * 0.06; b = b2 * 0.06;\nif (noise(17, slot) > 0.75 && who == dancer && (part == seg || noise(19, slot) > 0.8)) { r = r1; g = g1; b = b1; }\n"
+    }
+  ],
+  "costume": {
+    "zones": [
+      {
+        "id": "a",
+        "name": "Hat",
+        "leds": 63,
+        "pin": 16,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 38,
+                "y": 16
+              },
+              {
+                "x": 44,
+                "y": 18
+              },
+              {
+                "x": 50,
+                "y": 18.5
+              },
+              {
+                "x": 56,
+                "y": 18
+              },
+              {
+                "x": 62,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 50,
+                "y": 8.5
+              },
+              {
+                "x": 45,
+                "y": 11
+              },
+              {
+                "x": 41,
+                "y": 15
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 50,
+                "y": 8.5
+              },
+              {
+                "x": 55,
+                "y": 11
+              },
+              {
+                "x": 59,
+                "y": 15
+              }
+            ]
+          },
+          {
+            "side": "back",
+            "points": [
+              {
+                "x": 62,
+                "y": 15
+              },
+              {
+                "x": 56,
+                "y": 13
+              },
+              {
+                "x": 50,
+                "y": 12.5
+              },
+              {
+                "x": 44,
+                "y": 13
+              },
+              {
+                "x": 38,
+                "y": 15
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "name": "Top left",
+        "leds": 148,
+        "pin": 18,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 56,
+                "y": 41
+              },
+              {
+                "x": 60,
+                "y": 50
+              },
+              {
+                "x": 54,
+                "y": 58
+              },
+              {
+                "x": 53,
+                "y": 64
+              },
+              {
+                "x": 53,
+                "y": 108
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 53,
+                "y": 109
+              },
+              {
+                "x": 62.5,
+                "y": 109
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 61,
+                "y": 104
+              },
+              {
+                "x": 61,
+                "y": 58
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 56,
+                "y": 41.5
+              },
+              {
+                "x": 65,
+                "y": 42.5
+              },
+              {
+                "x": 69,
+                "y": 47
+              },
+              {
+                "x": 82,
+                "y": 77
+              },
+              {
+                "x": 90,
+                "y": 106
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 84,
+                "y": 108.5
+              },
+              {
+                "x": 91,
+                "y": 105.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "name": "Top right",
+        "leds": 146,
+        "pin": 17,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 44,
+                "y": 41
+              },
+              {
+                "x": 40,
+                "y": 50
+              },
+              {
+                "x": 46,
+                "y": 58
+              },
+              {
+                "x": 47,
+                "y": 64
+              },
+              {
+                "x": 47,
+                "y": 108
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 47,
+                "y": 109
+              },
+              {
+                "x": 37.5,
+                "y": 109
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 39,
+                "y": 104
+              },
+              {
+                "x": 39,
+                "y": 58
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 44,
+                "y": 41.5
+              },
+              {
+                "x": 35,
+                "y": 42.5
+              },
+              {
+                "x": 31,
+                "y": 47
+              },
+              {
+                "x": 18,
+                "y": 77
+              },
+              {
+                "x": 10,
+                "y": 106
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 16,
+                "y": 108.5
+              },
+              {
+                "x": 9,
+                "y": 105.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "d",
+        "name": "Belt",
+        "leds": 58,
+        "pin": 14,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 38,
+                "y": 103
+              },
+              {
+                "x": 62,
+                "y": 103
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 62,
+                "y": 107
+              },
+              {
+                "x": 38,
+                "y": 107
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e",
+        "name": "Pants left",
+        "leds": 106,
+        "pin": 19,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 61.5,
+                "y": 110
+              },
+              {
+                "x": 64.5,
+                "y": 152
+              },
+              {
+                "x": 66,
+                "y": 190
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 51,
+                "y": 116
+              },
+              {
+                "x": 54,
+                "y": 152
+              },
+              {
+                "x": 56,
+                "y": 190
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f",
+        "name": "Pants right",
+        "leds": 105,
+        "pin": 23,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 38.5,
+                "y": 110
+              },
+              {
+                "x": 35.5,
+                "y": 152
+              },
+              {
+                "x": 34,
+                "y": 190
+              }
+            ]
+          },
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 49,
+                "y": 116
+              },
+              {
+                "x": 46,
+                "y": 152
+              },
+              {
+                "x": 44,
+                "y": 190
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g",
+        "name": "Shoe left",
+        "leds": 34,
+        "pin": 27,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 55,
+                "y": 195
+              },
+              {
+                "x": 57,
+                "y": 192.5
+              },
+              {
+                "x": 62,
+                "y": 192
+              },
+              {
+                "x": 67,
+                "y": 193.5
+              },
+              {
+                "x": 68,
+                "y": 196
+              },
+              {
+                "x": 62,
+                "y": 197.5
+              },
+              {
+                "x": 56,
+                "y": 197
+              },
+              {
+                "x": 55,
+                "y": 195
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "h",
+        "name": "Shoe right",
+        "leds": 36,
+        "pin": 12,
+        "placement": "custom",
+        "paths": [
+          {
+            "side": "front",
+            "points": [
+              {
+                "x": 45,
+                "y": 195
+              },
+              {
+                "x": 43,
+                "y": 192.5
+              },
+              {
+                "x": 38,
+                "y": 192
+              },
+              {
+                "x": 33,
+                "y": 193.5
+              },
+              {
+                "x": 32,
+                "y": 196
+              },
+              {
+                "x": 38,
+                "y": 197.5
+              },
+              {
+                "x": 44,
+                "y": 197
+              },
+              {
+                "x": 45,
+                "y": 195
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "brightness": 25,
+    "perDancer": {}
+  }
+}

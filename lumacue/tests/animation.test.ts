@@ -6,6 +6,7 @@ import { buildLayout } from '@/lib/show/body'
 import { parseShowProject, starterProject } from '@/lib/show/model'
 import type { ShowProject } from '@/lib/show/model'
 import { renderDancer } from '@/lib/show/render'
+import { STAGE_EXAMPLES } from '@/lib/show/stage-animations'
 
 const input = (p: Partial<AnimInput> = {}): AnimInput => ({ i: 0, n: 10, seg: 0, t: 0, dur: 1000, x: 128, y: 128, speed: 50, c1: [255, 0, 0], c2: [0, 0, 255], ...p })
 const run = (code: string, p: Partial<AnimInput> = {}, start = [0, 0, 0]) => {
@@ -88,6 +89,66 @@ describe('custom animation code', () => {
       renderBench(cues, t, 'strip', esp, zones.map((z) => z.leds), pos, 'esp32')
       for (let k = 0; k < esp.length; k++) expect(Math.abs(esp[k] - Math.trunc(twin[k])), `t=${t} k=${k}`).toBeLessThanOrEqual(1)
     }
+  })
+})
+
+describe('stage animations (several costumes)', () => {
+  const zones = [{ id: 'hat', leds: 12, placement: 'head' as const }, { id: 'top', leds: 30, placement: 'chest' as const }, { id: 'legs', leds: 30, placement: 'legs' as const }]
+  const layout = buildLayout(zones)
+  const showWith = (name: string, dancers: number, durationMs = 4000): ShowProject => {
+    const ex = STAGE_EXAMPLES.find((e) => e.name === name)!
+    return { ...starterProject(), dancers, lengthMs: durationMs, animations: [{ id: 's', name, code: ex.code }],
+      clips: [{ id: 'c', track: -1, startMs: 0, durationMs, effect: 'custom', anim: 's', color: '#FFFFFF', color2: '#000000', zones: [], speed: 50 }] }
+  }
+  const level = (show: ShowProject, dancer: number, t: number) => {
+    const f = new Float32Array(layout.total * 3)
+    renderDancer(show, layout, dancer, t, f)
+    return f.reduce((a, v) => a + v, 0) / f.length
+  }
+
+  it('are offered in the Animations dialog and pass the checker', () => {
+    expect(STAGE_EXAMPLES.length).toBeGreaterThanOrEqual(15)
+    for (const e of STAGE_EXAMPLES) {
+      expect(EXAMPLES).toContainEqual(e)
+      expect(checkAnimation(e.code).problems, e.name).toEqual([])
+    }
+  })
+
+  it('pass the light: Dancer 1 is lit first, Dancer 3 last', () => {
+    const show = showWith('Stage: pass the light', 3)
+    expect(level(show, 0, 600)).toBeGreaterThan(level(show, 2, 600) + 5)
+    expect(level(show, 2, 3500)).toBeGreaterThan(level(show, 0, 3500) + 5)
+  })
+
+  it('domino: one dancer per beat, in order', () => {
+    const show = showWith('Stage: domino', 4, 2000)   // bar of 4 beats, 500 ms each
+    for (let beat = 0; beat < 4; beat++) {
+      const lit = [0, 1, 2, 3].map((d) => level(show, d, beat * 500 + 50))
+      expect(lit.indexOf(Math.max(...lit))).toBe(beat)
+    }
+  })
+
+  it('the ESP32 gets the dancer number and count: same colours as the preview on Dancer 3 of 5', () => {
+    const show: ShowProject = { ...starterProject(), dancers: 5, clips: [], animations: STAGE_EXAMPLES.map((e, k) => ({ id: `s${k}`, name: e.name, code: e.code })) }
+    show.clips = show.animations!.map((a, k) => ({ id: `c${k}`, track: -1, startMs: k * 1000, durationMs: 1000, effect: 'custom' as const, anim: a.id, color: '#FF0055', color2: '#00E5FF', zones: [], speed: 60 }))
+    show.lengthMs = show.clips.length * 1000
+    const { cues } = compileBenchCues(show, zones.map((z) => z.id), 2, 'strip', 'esp32')
+    const pos = new Uint8Array(layout.total * 2)
+    let p = 0
+    for (const z of layout.zones) for (const pt of z.points) { pos[p++] = Math.max(0, Math.min(255, Math.round((pt.x / 100) * 255))); pos[p++] = Math.max(0, Math.min(255, Math.round((pt.y / 200) * 255))) }
+    const twin = new Float32Array(layout.total * 3)
+    const esp = new Uint8Array(layout.total * 3)
+    for (let t = 50; t < show.lengthMs; t += 130) {
+      renderDancer(show, layout, 2, t, twin)
+      renderBench(cues, t, 'strip', esp, zones.map((z) => z.leds), pos, 'esp32')
+      for (let k = 0; k < esp.length; k++) expect(Math.abs(esp[k] - Math.trunc(twin[k])), `t=${t} k=${k}`).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('the firmware knows its dancer number and the dancer count', () => {
+    const block = animsBlock('', [{ id: 'a', name: 'Pass', code: STAGE_EXAMPLES[0].code }])
+    expect(block).toContain('((float)(DANCER_ID - 1))')
+    expect(block).toContain('((float)NUM_DANCERS)')
   })
 })
 

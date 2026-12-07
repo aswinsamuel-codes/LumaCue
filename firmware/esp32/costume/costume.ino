@@ -50,6 +50,7 @@
 const char* const WIFI_SSID     = "LumaCue";  // the show's Wi-Fi router
 const char* const WIFI_PASSWORD = "";
 const uint8_t     DANCER_ID     = 1;          // shown in Show Mode
+const uint8_t     NUM_DANCERS   = 1;          // dancers in the show (multi-costume animations)
 // LINK end
 #if LINK_MODE == LINK_WIFI
   #include <AsyncUDP.h>

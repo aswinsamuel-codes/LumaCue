@@ -66,6 +66,14 @@ play, pause or scrub, with no firmware upload, so you can check colours as you e
 stored in the firmware: download and upload it again after editing. The costume leaves live mode on ARM, START,
 when live is switched off, or 1.5 s after the last frame. ARM now blinks the whole costume amber 3 times.
 
+## Several suits: Stage animations
+
+Custom animations can read `dancer` (0 = Dancer 1) and `dancers` (dancers in the show). In the firmware they are
+the constants `DANCER_ID - 1` and `NUM_DANCERS`, written by the firmware download, so each suit knows where it
+stands. The Animations dialog offers 15 **Stage** starting points (pass the light, domino, call and response,
+echo kick, stadium wave…); they place each LED on the line of dancers as `X = (dancer + x / 255) / dancers`, with
+Dancer 1 on the audience's left. A show can have up to 64 animations. See `shows/two-suits-song`.
+
 ## LED output, dithering and the steady-colour test (7 Dec 2026, tested on suit 1)
 
 - **I2S output is the default.** `LED_OUTPUT_I2S` at the top of costume.ino picks FastLED's driver: `1` (default)

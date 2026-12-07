@@ -10,13 +10,15 @@
  * else in the app, and every loop is capped so a mistake can't freeze it.
  */
 
+import { STAGE_EXAMPLES } from '@/lib/show/stage-animations'
+
 export interface CustomAnimation {
   id: string
   name: string
   code: string
 }
 
-export const MAX_ANIMATIONS = 32
+export const MAX_ANIMATIONS = 64  // plus the 6 built-ins; the ESP32 indexes them with a byte
 export const MAX_CODE_LENGTH = 4000
 export const MAX_NAME_LENGTH = 40
 
@@ -30,10 +32,12 @@ export const ANIM_INPUTS: { name: string; help: string }[] = [
   { name: 'x', help: 'LED position on the body, 0 (left) to 255 (right)' },
   { name: 'y', help: 'LED position on the body, 0 (head) to 255 (feet)' },
   { name: 'speed', help: "the clip's speed slider, 0–100" },
+  { name: 'dancer', help: 'which dancer this costume is: 0 = Dancer 1, 1 = Dancer 2… (stage order, left to right)' },
+  { name: 'dancers', help: 'how many dancers the show has' },
   { name: 'r1', help: 'colour 1 red (0–255); also g1, b1' },
   { name: 'r2', help: 'colour 2 red (0–255); also g2, b2' },
 ]
-const INPUT_NAMES = ['i', 'n', 'seg', 't', 'dur', 'x', 'y', 'speed', 'r1', 'g1', 'b1', 'r2', 'g2', 'b2'] as const
+const INPUT_NAMES = ['i', 'n', 'seg', 't', 'dur', 'x', 'y', 'speed', 'r1', 'g1', 'b1', 'r2', 'g2', 'b2', 'dancer', 'dancers'] as const
 const OUTPUT_NAMES = ['r', 'g', 'b'] as const
 
 /** Helpers: name → [C function, JS function, help]. */
@@ -76,7 +80,7 @@ g = g1 * k;
 b = b1 * k;
 `
 
-/** Ready-made examples to start from. */
+/** Ready-made examples to start from (the Stage ones span several costumes). */
 export const EXAMPLES: { name: string; code: string }[] = [
   { name: 'Breathing wave', code: STARTER_CODE },
   {
@@ -113,6 +117,7 @@ float h = seg / 8.0 + t / 4000.0;
 r = hueR(h); g = hueG(h); b = hueB(h);
 `,
   },
+  ...STAGE_EXAMPLES,
 ]
 
 /**
@@ -302,7 +307,7 @@ export function checkAnimation(code: string): CheckedAnimation {
   return { problems: [], js, c: toC(toks, code) }
 }
 
-const JS_PARAMS = ['i', 'n', 'seg', 't', 'dur', 'x', 'y', 'speed', 'r1', 'g1', 'b1', 'r2', 'g2', 'b2', '__in', '__h']
+const JS_PARAMS = ['i', 'n', 'seg', 't', 'dur', 'x', 'y', 'speed', 'r1', 'g1', 'b1', 'r2', 'g2', 'b2', 'dancer', 'dancers', '__in', '__h']
 
 /** Index of the bracket that closes the one at `open`. */
 function closing(toks: Tok[], open: number) {
@@ -371,6 +376,9 @@ function toJs(toks: Tok[]): string {
   return `"use strict"; ${helpers} let r = __in[0], g = __in[1], b = __in[2]; ${out.join(' ')}\n; __in[0] = r; __in[1] = g; __in[2] = b;`
 }
 
+/** Inputs that are constants of the costume firmware rather than function arguments. */
+const C_INPUTS: Record<string, string> = { dancer: '((float)(DANCER_ID - 1))', dancers: '((float)NUM_DANCERS)' }
+
 function toC(toks: Tok[], code: string): string {
   void toks
   // The user's code goes in as written (it is C), with helper names swapped for the firmware's.
@@ -380,7 +388,7 @@ function toC(toks: Tok[], code: string): string {
     const cut = l.indexOf('//')
     const head = cut >= 0 ? l.slice(0, cut) : l
     const tail = cut >= 0 ? l.slice(cut) : ''
-    return head.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g, (w) => (w in ANIM_HELPERS ? ANIM_HELPERS[w].c : w === 'PI' ? CONSTANTS.PI.c : w)) + tail
+    return head.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g, (w) => (w in ANIM_HELPERS ? ANIM_HELPERS[w].c : w in C_INPUTS ? C_INPUTS[w] : w === 'PI' ? CONSTANTS.PI.c : w)) + tail
   }).join('\n')
 }
 
@@ -411,7 +419,7 @@ const HELPERS = {
 }
 
 /** Per-LED inputs, in the order the compiled function takes them. */
-export interface AnimInput { i: number; n: number; seg: number; t: number; dur: number; x: number; y: number; speed: number; c1: [number, number, number]; c2: [number, number, number] }
+export interface AnimInput { i: number; n: number; seg: number; t: number; dur: number; x: number; y: number; speed: number; c1: [number, number, number]; c2: [number, number, number]; dancer?: number; dancers?: number }
 
 export type AnimFn = (inp: AnimInput, rgb: Float32Array | number[]) => void
 
@@ -432,7 +440,7 @@ export function compileAnimation(code: string): AnimFn | null {
     fn = (p, rgb) => {
       tmp[0] = rgb[0]; tmp[1] = rgb[1]; tmp[2] = rgb[2]
       try {
-        raw(p.i, p.n, p.seg, p.t, p.dur, p.x, p.y, p.speed, p.c1[0], p.c1[1], p.c1[2], p.c2[0], p.c2[1], p.c2[2], tmp, HELPERS)
+        raw(p.i, p.n, p.seg, p.t, p.dur, p.x, p.y, p.speed, p.c1[0], p.c1[1], p.c1[2], p.c2[0], p.c2[1], p.c2[2], p.dancer ?? 0, p.dancers ?? 1, tmp, HELPERS)
       } catch {
         return
       }

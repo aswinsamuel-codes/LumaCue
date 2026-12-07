@@ -128,11 +128,12 @@ const cur = new Float32Array(3)
 const animIn: AnimInput = { i: 0, n: 0, seg: 0, t: 0, dur: 0, x: 0, y: 0, speed: 0, c1: [0, 0, 0], c2: [0, 0, 0] }
 
 /** A custom-animation clip: its code sets every LED, starting from the colour already there. */
-function renderCustom(project: ShowProject, clip: Clip, layout: CostumeLayout, tl: number, frame: Float32Array) {
+function renderCustom(project: ShowProject, clip: Clip, layout: CostumeLayout, tl: number, frame: Float32Array, dancer = 0) {
   const anim = project.animations?.find((a) => a.id === clip.anim)
   const fn = anim ? compileAnimation(anim.code) : null
   if (!fn) return
   animIn.t = Math.floor(tl); animIn.dur = clip.durationMs; animIn.speed = clip.speed
+  animIn.dancer = dancer; animIn.dancers = Math.max(1, project.dancers)
   animIn.c1 = hexToRgb(clip.color); animIn.c2 = hexToRgb(clip.color2)
   layout.zones.forEach((zone, seg) => {
     if (clip.zones.length && !clip.zones.includes(zone.id)) return
@@ -153,7 +154,7 @@ export function renderDancer(project: ShowProject, layout: CostumeLayout, dancer
   frame.fill(0)
   for (const clip of activeClips(project, dancer, t)) {
     const tl = t - clip.startMs
-    if (clip.effect === 'custom') { renderCustom(project, clip, layout, tl, frame); continue }
+    if (clip.effect === 'custom') { renderCustom(project, clip, layout, tl, frame, dancer); continue }
     for (const zone of layout.zones) {
       if (clip.zones.length && !clip.zones.includes(zone.id)) continue
       for (let i = 0; i < zone.count; i++) {

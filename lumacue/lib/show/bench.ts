@@ -31,6 +31,8 @@ export interface BenchCustom {
   speed: number                      // 0–100
   offsetMs: number                   // where this piece starts within the clip (long clips are split)
   clipMs: number                     // the whole clip's length
+  dancer?: number                    // which dancer (0-based) and how many: animation inputs dancer / dancers
+  dancers?: number
 }
 
 const CANVAS_FX: Record<CanvasEffect, BenchFx> = { rise: 'FX_RISE', sweep: 'FX_SWEEP', ripple: 'FX_RIPPLE' }
@@ -165,7 +167,7 @@ function compileWithStep(project: ShowProject, zoneIds: string[], dancer: number
       for (let t = start; t < end; t += MAX_DURATION) {
         cues.push({
           startMs: t, durationMs: Math.min(end - t, MAX_DURATION), zoneMask: mask, fx: 'FX_CUSTOM', r: rgb[0], g: rgb[1], b: rgb[2], param: 0, source, effect: c.effect,
-          custom: { anim: k, code, c2: hexToRgb(c.color2), speed: Math.round(c.speed), offsetMs: t - start, clipMs: Math.round(c.durationMs) },
+          custom: { anim: k, code, c2: hexToRgb(c.color2), speed: Math.round(c.speed), offsetMs: t - start, clipMs: Math.round(c.durationMs), dancer, dancers: Math.max(1, project.dancers) },
         })
       }
     }
@@ -392,6 +394,7 @@ export function renderBench(cues: BenchCue[], t: number, output: BenchOutput, ou
       const firsts = sizes.map((_, z) => sizes.slice(0, z).reduce((a, b) => a + b, 0))
       customIn.t = t - c.startMs + c.custom.offsetMs; customIn.dur = c.custom.clipMs; customIn.speed = c.custom.speed
       customIn.c1 = [c.r, c.g, c.b]; customIn.c2 = c.custom.c2
+      customIn.dancer = c.custom.dancer ?? 0; customIn.dancers = c.custom.dancers ?? 1
       for (let i = 0; i < n; i++) {
         if (!inMask(i, c.zoneMask)) continue
         const z = zoneOf[i]
