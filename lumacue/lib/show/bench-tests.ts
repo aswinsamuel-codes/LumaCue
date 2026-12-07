@@ -12,7 +12,7 @@ export interface BenchTest {
 
 export const BENCH_TESTS: BenchTest[] = [
   { id: 'T1', title: 'Radio check', passIf: 'Both print "Radio OK"' },
-  { id: 'T2', title: 'Arm', passIf: 'Costume logs ARMED, zone A blinks' },
+  { id: 'T2', title: 'Arm', passIf: 'Costume logs ARMED, every zone blinks amber 3 times' },
   { id: 'T3', title: 'Start + play', passIf: 'START run 1 at t=0..40, plays the show, then "show ended"' },
   { id: 'T4', title: 'Beacon error', passIf: 'err_ms settles within ±5 ms' },
   { id: 'T5', title: 'Sync on video', passIf: 'Offset ≤ 20 ms (≤ 5 frames at 240 fps)' },

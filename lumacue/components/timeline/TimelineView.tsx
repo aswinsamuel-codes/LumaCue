@@ -18,6 +18,7 @@ import { buildLayout } from '@/lib/show/body'
 import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
 import { cueSheetCsv } from '@/lib/show/cue-sheet'
 import { useShowPlayback } from '@/lib/show/playback'
+import { useLiveSuit } from '@/lib/show/use-live-suit'
 import { exportArduinoShow } from '@/lib/show/arduino-export'
 import { buildFirmware, buildFirmwareForAll, checkWifi } from '@/lib/show/firmware-bundle'
 import type { Board, FirmwareTemplates, LedOutput } from '@/lib/show/firmware-bundle'
@@ -44,6 +45,9 @@ export default function TimelineView({ active }: { active: boolean }) {
   const { zones, perDancer, brightness, setZones, setBrightness, link, wifiSsid, wifiPassword, setLink } = useCostumeStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const pb = useShowPlayback()
+  const live = useLiveSuit(project, pb.timeMs, pb.playing, active)
+  const { liveSuit, setLiveSuit, connectWifi, baseKind } = useCostumeStore()
+  const wifiOn = baseKind === 'wifi'
 
   const layout = useMemo(() => buildLayout(zones), [zones])
   const [pxPerSec, setPxPerSec] = useState(60)
@@ -249,6 +253,24 @@ export default function TimelineView({ active }: { active: boolean }) {
           {pb.playing ? '❚❚ Pause' : '▶ Play'}
         </button>
         <button className={pb.loop ? btnOn : btnIdle} onClick={() => pb.setLoop(!pb.loop)} title="Loop">⟲ Loop</button>
+        {live.available ? (
+          <button
+            className={liveSuit ? `${btn} bg-sky-500/25 border-sky-400/50 text-sky-100` : btnIdle}
+            onClick={() => setLiveSuit(!liveSuit)}
+            title="Live on suit: the costumes show this preview over Wi-Fi as you play, pause or scrub (no firmware upload). Show Mode plays the show stored in the costume."
+          >
+            📡 Suit: {liveSuit ? 'LIVE' : 'off'}
+          </button>
+        ) : (
+          <button
+            className={btnIdle}
+            disabled={wifiOn}
+            onClick={() => void connectWifi()}
+            title={wifiOn ? 'Waiting for a costume to come online over Wi-Fi' : 'Connect over Wi-Fi so the costumes follow this preview live (the costume firmware must have this version)'}
+          >
+            📡 Suit: {wifiOn ? 'waiting…' : 'connect'}
+          </button>
+        )}
         <span className="font-mono text-white text-sm tabular-nums px-2">{formatShowTime(pb.timeMs)}<span className="text-white/30"> / {formatShowTime(project.lengthMs)}</span></span>
 
         <div className="h-5 w-px bg-white/10 mx-1" />

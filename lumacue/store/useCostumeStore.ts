@@ -46,6 +46,13 @@ interface CostumeState {
   connectWifi: () => Promise<void>
   /** Keep the base station's show clock on the music (T command every 2 s). */
   musicSync: boolean
+  /** Show Studio sends its preview to the costumes over Wi-Fi while playing or scrubbing. */
+  liveSuit: boolean
+  setLiveSuit: (on: boolean) => void
+  /** One live frame per dancer (1-based → R,G,B bytes); only over the Wi-Fi link. */
+  liveFrame: (frames: Map<number, Uint8Array>) => void
+  /** Ends the live preview: costumes go dark. */
+  liveEnd: () => void
   /** Base clock minus music at the last sync, ms (+ = base was ahead). */
   baseDriftMs: number | null
   /**
@@ -234,6 +241,21 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
   baseConnected: false,
   baseKind: null,
   musicSync: true,
+  liveSuit: true,
+  setLiveSuit: (on) => {
+    set({ liveSuit: on })
+    if (!on) get().liveEnd()
+    log('INFO', `Live preview on the suit ${on ? 'on: Show Studio drives the costumes over Wi-Fi' : 'off'}`)
+  },
+  liveFrame: (frames) => {
+    if (!(base instanceof WifiBaseLink) || !base.isConnected()) return
+    // A stored-show run gives way to the live preview (the server stops its beacons).
+    if (get().running || get().armed) set({ running: false, armed: false })
+    base.liveFrame(frames)
+  },
+  liveEnd: () => {
+    if (base instanceof WifiBaseLink) void base.liveEnd()
+  },
   baseDriftMs: null,
   baseShowLengthMs: null,
   baseDriftPpm: null,

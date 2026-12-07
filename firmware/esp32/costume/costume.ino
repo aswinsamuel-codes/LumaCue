@@ -171,6 +171,30 @@ uint8_t ZONE_OF[NUM_PIXELS];  // zone of every pixel, filled by buildZoneTable()
 uint16_t ZONE_FIRST[NUM_ZONES];  // first pixel of every zone
 uint16_t lastFrameHash = 0xFFFF;
 
+#if LINK_MODE == LINK_WIFI
+// ---- Live preview: Show Studio sends the LED colours to show now (PKT_FRAME) ----
+const uint16_t LIVE_TIMEOUT_MS = 1500;  // no frame for this long: back to the stored show (dark)
+Px liveBuf[NUM_PIXELS];
+volatile bool     liveOn   = false;
+volatile uint32_t liveAtMs = 0;
+portMUX_TYPE liveMux = portMUX_INITIALIZER_UNLOCKED;
+
+// Runs in the network task: copy the chunk and return.
+void onLiveFrame(const uint8_t* d, size_t len) {
+  if (len < LUMACUE_FRAME_HEADER || d[0] != LUMACUE_MAGIC || d[1] != LUMACUE_PROTO_VERSION || d[3] != DANCER_ID) return;
+  uint16_t start = d[6] | (d[7] << 8), count = d[8] | (d[9] << 8);
+  if (len != LUMACUE_FRAME_HEADER + (size_t)count * 3) return;
+  if (d[5] & LUMACUE_FRAME_FLAG_END) { liveOn = false; return; }
+  if (start >= NUM_PIXELS) return;
+  if (start + count > NUM_PIXELS) count = NUM_PIXELS - start;  // costume has fewer LEDs than the app thinks
+  portENTER_CRITICAL(&liveMux);
+  memcpy(&liveBuf[start], d + LUMACUE_FRAME_HEADER, (size_t)count * 3);
+  portEXIT_CRITICAL(&liveMux);
+  liveAtMs = millis();
+  liveOn = true;
+}
+#endif
+
 // ---- Rendering (same rules as test_costume.ino; LumaCue's lib/show/bench.ts ports them) ----
 void buildZoneTable() {
   uint16_t i = 0;
@@ -275,9 +299,9 @@ void render() {
       memcpy_P(&c, &SHOW[n], sizeof(Cue));
       if (t >= c.startMs && t < c.startMs + c.durationMs) applyCue(c, t);
     }
-  } else if (state == ST_ARMED && millis() < armBlinkUntil && (millis() / 100) % 2) {
-    for (uint16_t i = 0; i < NUM_PIXELS; i++)
-      if (zoneOf(i) == 0) pixels[i] = { 255, 160, 0 };  // zone A blinks yellow = armed
+  } else if (state == ST_ARMED && millis() < armBlinkUntil && (armBlinkUntil - millis()) / 200 % 2) {
+    // Armed: every zone blinks amber 3 times (1.2 s), so the whole costume shows it got ARM.
+    for (uint16_t i = 0; i < NUM_PIXELS; i++) pixels[i] = { 160, 100, 0 };
   }
 }
 
@@ -370,6 +394,7 @@ void startWifi() {
   if (udp.listen(LUMACUE_COSTUME_PORT)) {
     udp.onPacket([](AsyncUDPPacket& pkt) {
       // Runs in the network task: only queue it (and remember who sent it).
+      if (pkt.length() >= LUMACUE_FRAME_HEADER && pkt.data()[2] == PKT_FRAME) { onLiveFrame(pkt.data(), pkt.length()); return; }
       if (pkt.length() != sizeof(Packet)) return;
       portENTER_CRITICAL(&qMux);
       appIp = pkt.remoteIP();
@@ -508,7 +533,7 @@ void onPacket(const Packet& p) {
     case PKT_ARM:
       if (state != ST_RUNNING) {
         state = ST_ARMED;
-        armBlinkUntil = millis() + 600;
+        armBlinkUntil = millis() + 1200;
         Serial.println(F("ARMED"));
       }
       break;
@@ -640,6 +665,9 @@ void handleUsb(const char* s) {
     Serial.println(F("BLACKOUT"));
   } else if (!strcmp(s, "status")) {
     Serial.print(F("state ")); Serial.print(state == ST_RUNNING ? F("RUNNING") : state == ST_ARMED ? F("ARMED") : state == ST_DONE ? F("DONE") : F("IDLE"));
+#if LINK_MODE == LINK_WIFI
+    if (liveOn) Serial.print(F(" (live preview)"));
+#endif
     if (state == ST_RUNNING) { Serial.print(F(" t=")); Serial.print(millis() - showStartMillis); }
     Serial.print(F(" show ")); Serial.print(SHOW_LENGTH_MS); Serial.print(F(" ms, ")); Serial.print(NUM_CUES); Serial.print(F(" cues, "));
     Serial.print(NUM_ANIMS); Serial.print(F(" custom animations, rx=")); Serial.println(packetsRx);
@@ -731,6 +759,7 @@ void commsTask(void*) {
     while (dequeue(p)) {
 #if LINK_MODE == LINK_WIFI
       if ((p.type == PKT_START || p.type == PKT_BEACON) && p.magic == LUMACUE_MAGIC) smoothArrival(p);
+      if (p.type == PKT_ARM || p.type == PKT_START) liveOn = false;  // the stored show takes over again
 #endif
       usbRun = false;  // the radio is in charge again
       onPacket(p);
@@ -738,6 +767,21 @@ void commsTask(void*) {
     serviceUsb();
 #if LINK_MODE == LINK_WIFI
     serviceWifi();
+    static bool wasLive = false;
+    if (liveOn && millis() - liveAtMs > LIVE_TIMEOUT_MS) liveOn = false;
+    if (liveOn != wasLive) {
+      wasLive = liveOn;
+      if (liveOn) {
+        if (state == ST_RUNNING || state == ST_ARMED) state = ST_IDLE;  // Show Studio's preview replaces the stored show
+        lastPacketMillis = millis();
+        Serial.println(F("live preview from Show Studio"));
+      } else {
+        portENTER_CRITICAL(&liveMux);
+        memset(liveBuf, 0, sizeof(liveBuf));
+        portEXIT_CRITICAL(&liveMux);
+        Serial.println(F("live preview ended"));
+      }
+    }
 #endif
     if (state == ST_RUNNING) {
       if (millis() - showStartMillis >= SHOW_LENGTH_MS) {
@@ -758,6 +802,13 @@ void renderTask(void*) {
   for (;;) {
     uint32_t t0 = micros();
     xSemaphoreTake(stateLock, portMAX_DELAY);
+#if LINK_MODE == LINK_WIFI
+    if (liveOn) {  // Show Studio's live preview instead of the stored show
+      portENTER_CRITICAL(&liveMux);
+      memcpy(pixels, liveBuf, sizeof(pixels));
+      portEXIT_CRITICAL(&liveMux);
+    } else
+#endif
     render();
     drawLedCheck();
     xSemaphoreGive(stateLock);

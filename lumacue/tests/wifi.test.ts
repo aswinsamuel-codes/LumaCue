@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import dgram from 'node:dgram'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { APP_PORT, COSTUME_PORT, decodeHello, decodePacket, encodeHello, encodePacket, HELLO_SIZE, PACKET_SIZE, PKT } from '@/lib/wifi/protocol'
+import { APP_PORT, COSTUME_PORT, decodeFrame, decodeHello, decodePacket, encodeFrame, encodeFrameEnd, encodeHello, encodePacket, FRAME_CHUNK_LEDS, FRAME_HEADER, HELLO_SIZE, PACKET_SIZE, PKT } from '@/lib/wifi/protocol'
 import type { Packet } from '@/lib/wifi/protocol'
 import { subnetHosts, WifiBase } from '@/lib/wifi/wifi-base'
 import { isLocalHost, isSameOrigin, WIFI_COMMANDS, wifiLinkEnabled } from '@/lib/wifi/guard'
@@ -47,6 +47,21 @@ describe('Wi-Fi protocol matches the firmware header', () => {
     expect(decodeHello(encodeHello(hello))).toEqual(hello)
     expect(decodeHello(b)).toBeNull()
   })
+
+  it('live frames: same type number and header as the firmware, chunks fit one Wi-Fi frame', () => {
+    expect(h).toMatch(new RegExp(`PKT_FRAME\\s*=\\s*${PKT.FRAME},`))
+    expect(h).toContain(`#define LUMACUE_FRAME_HEADER    ${FRAME_HEADER}`)
+    const rgb = new Uint8Array(696 * 3).map((_, i) => i & 255)
+    const chunks = encodeFrame(2, 9, rgb)
+    expect(chunks).toHaveLength(2)
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(1472)  // UDP payload in one 1500-byte frame
+    const [a, b] = chunks.map((c) => decodeFrame(c)!)
+    expect(a).toMatchObject({ dancer: 2, frameId: 9, last: false, end: false, start: 0 })
+    expect(b).toMatchObject({ last: true, start: FRAME_CHUNK_LEDS })
+    expect([...a.rgb, ...b.rgb]).toEqual([...rgb])
+    expect(Array.from(chunks[1].subarray(0, FRAME_HEADER))).toEqual([76, 1, 7, 2, 9, 1, 450 & 255, 450 >> 8, 246, 0])
+    expect(decodeFrame(encodeFrameEnd(2, 9))).toMatchObject({ end: true, last: true, rgb: new Uint8Array(0) })
+  })
 })
 
 describe('LumaCue as the base station over UDP', () => {
@@ -69,6 +84,23 @@ describe('LumaCue as the base station over UDP', () => {
     return { base, got, lines, hello }
   }
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+  it('sends Show Studio\'s live frames to each costume, and the end of live mode', async () => {
+    const { base, hello } = await setup()
+    const frames: ReturnType<typeof decodeFrame>[] = []
+    const sock = (base as unknown as { sock: dgram.Socket }).sock
+    const send = sock.send.bind(sock)
+    ;(sock as unknown as { send: (b: Uint8Array, port: number, ip: string) => void }).send = (b, port, ip) => { const f = decodeFrame(b); if (f) frames.push(f); else send(b, port, ip) }
+    hello()
+    await wait(50)
+    base.liveFrame(new Map([[2, new Uint8Array(30).fill(200)], [5, new Uint8Array(3)]]))
+    expect(frames).toHaveLength(1)  // dancer 5 isn't online
+    expect(frames[0]).toMatchObject({ dancer: 2, last: true, start: 0 })
+    expect(frames[0]!.rgb).toEqual(new Uint8Array(30).fill(200))
+    await base.liveEnd()
+    expect(frames.slice(1).every((f) => f!.end)).toBe(true)
+    expect(frames).toHaveLength(4)
+  })
 
   it('lists a costume once it says hello', async () => {
     const { base, lines, hello } = await setup()
@@ -209,5 +241,12 @@ describe('Show checklist on Wi-Fi', () => {
     expect(items.find((i) => i.id === 'costumes-online')).toMatchObject({ level: 'warn', text: 'Costumes not online: dancer 3, 5' })
     const all = showChecklist({ ...base, baseKind: 'wifi', costumesOnline: [1, 2, 3, 4, 5] } as Parameters<typeof showChecklist>[0])
     expect(all.find((i) => i.id === 'costumes-online')).toMatchObject({ level: 'ok' })
+  })
+})
+
+describe('live preview frames', () => {
+  it('turns the renderer\'s floats into bytes', async () => {
+    const { frameBytes } = await import('@/lib/show/use-live-suit')
+    expect(Array.from(frameBytes(new Float32Array([0, 127.6, 300, -4, 12.2, 255]), 2))).toEqual([0, 128, 255, 0, 12, 255])
   })
 })

@@ -53,6 +53,29 @@ export class WifiBaseLink implements BaseLink {
     cb?.(unexpected)
   }
 
+  private liveBusy = false
+
+  /**
+   * Show Studio's live preview: one frame per dancer (1-based → R,G,B bytes).
+   * Skipped while the last frame is still on its way, so frames never queue up.
+   */
+  liveFrame(frames: Map<number, Uint8Array>) {
+    if (!this.events || this.liveBusy) return
+    const live: Record<number, string> = {}
+    for (const [d, rgb] of frames) {
+      let s = ''
+      for (let i = 0; i < rgb.length; i += 4096) s += String.fromCharCode(...rgb.subarray(i, i + 4096))
+      live[d] = btoa(s)
+    }
+    this.liveBusy = true
+    void this.post({ live }).catch(() => {}).finally(() => { this.liveBusy = false })
+  }
+
+  async liveEnd() {
+    if (!this.events) return
+    await this.post({ liveEnd: true }).catch(() => {})
+  }
+
   async send(command: BaseCommand) {
     if (!this.events) throw new Error('Wi-Fi link not connected')
     await this.post({ command })

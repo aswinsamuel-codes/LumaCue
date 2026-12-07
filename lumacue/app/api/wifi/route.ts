@@ -6,10 +6,13 @@ import { isLocalHost, isSameOrigin, WIFI_COMMANDS, wifiLinkEnabled } from '@/lib
  *   GET  → event stream: `line` events (what a base station prints) and
  *          `costumes` events (who is online), until the page closes it.
  *   POST → { action: 'open' | 'close', showLengthMs } or { command: 'ARM' | 'START' | … , showLengthMs }
+ *          or { live: { [dancer]: base64 R,G,B } } (Show Studio's live preview) or { liveEnd: true }
  * Only Show Studio open on this computer may use it (see lib/wifi/guard.ts).
  */
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
+
+const MAX_LIVE_LEDS = 2000
 
 function refuse(request: Request, needOrigin: boolean) {
   if (!wifiLinkEnabled()) return new Response('Wi-Fi link is off here (LUMACUE_WIFI=off)', { status: 503 })
@@ -45,7 +48,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const no = refuse(request, true)
   if (no) return no
-  let body: { action?: unknown; command?: unknown; showLengthMs?: unknown }
+  let body: { action?: unknown; command?: unknown; showLengthMs?: unknown; live?: unknown; liveEnd?: unknown }
   try { body = await request.json() } catch { return Response.json({ error: 'bad request' }, { status: 400 }) }
   const base = wifiBase()
   const len = typeof body.showLengthMs === 'number' ? body.showLengthMs : NaN
@@ -56,6 +59,22 @@ export async function POST(request: Request) {
     }
     if (body.action === 'close') {
       await base.close()
+      return Response.json({ ok: true })
+    }
+    if (body.live && typeof body.live === 'object') {
+      if (!base.isOpen()) return Response.json({ error: 'Wi-Fi link not open' }, { status: 409 })
+      const frames = new Map<number, Uint8Array>()
+      for (const [k, v] of Object.entries(body.live as Record<string, unknown>)) {
+        const dancer = Number(k)
+        if (!Number.isInteger(dancer) || dancer < 1 || dancer > 255 || typeof v !== 'string' || v.length > 8000) continue
+        const rgb = new Uint8Array(Buffer.from(v, 'base64'))
+        if (rgb.length % 3 === 0 && rgb.length <= MAX_LIVE_LEDS * 3) frames.set(dancer, rgb)
+      }
+      base.liveFrame(frames)
+      return Response.json({ ok: true })
+    }
+    if (body.liveEnd === true) {
+      await base.liveEnd()
       return Response.json({ ok: true })
     }
     if (typeof body.command === 'string' && WIFI_COMMANDS.test(body.command)) {

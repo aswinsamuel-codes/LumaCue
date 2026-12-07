@@ -14,7 +14,7 @@
  */
 import dgram from 'node:dgram'
 import os from 'node:os'
-import { APP_PORT, COSTUME_PORT, decodeHello, encodePacket, PKT } from '@/lib/wifi/protocol'
+import { APP_PORT, COSTUME_PORT, decodeHello, encodeFrame, encodeFrameEnd, encodePacket, PKT } from '@/lib/wifi/protocol'
 import type { CostumeInfo, Hello, PacketType } from '@/lib/wifi/protocol'
 
 export interface WifiBaseOptions {
@@ -87,6 +87,8 @@ export class WifiBase {
   private runStart = 0
   private lastBeacon = 0
   private lastDiscover = -Infinity
+  private frameId = 0
+  private live = false
   private showLengthMs = 30000
   private timer: ReturnType<typeof setInterval> | null = null
   private readonly o: Required<Omit<WifiBaseOptions, 'broadcast' | 'discover'>> & { broadcast: string[] | null; discover: string[] | null }
@@ -189,12 +191,40 @@ export class WifiBase {
 
   private online() { return this.list().filter((c) => c.online).length }
 
+  /**
+   * Show Studio's live preview: show these LED colours on the costumes now
+   * (dancer number, 1-based → R,G,B bytes). Stops a stored-show run's beacons.
+   */
+  liveFrame(frames: Map<number, Uint8Array>) {
+    if (!this.sock) throw new Error('Wi-Fi base not open')
+    if (this.running) { this.running = false; this.say('live preview from Show Studio: stored show stopped') }
+    if (!this.live) { this.live = true; this.say('live preview on: costumes show Show Studio\'s frames') }
+    this.frameId = (this.frameId + 1) & 255
+    for (const c of this.costumes.values()) {
+      const rgb = frames.get(c.dancer)
+      if (!rgb || this.now() - c.lastSeen >= this.o.offlineMs * 3) continue
+      for (const pkt of encodeFrame(c.dancer, this.frameId, rgb)) this.sock.send(pkt, this.o.costumePort, c.ip)
+    }
+  }
+
+  /** Ends the live preview: costumes go dark (repeated, in case one is lost). */
+  async liveEnd() {
+    if (!this.sock) return
+    for (let i = 0; i < 3; i++) {
+      for (const c of this.costumes.values()) this.sock?.send(encodeFrameEnd(c.dancer, this.frameId), this.o.costumePort, c.ip)
+      await sleep(5)
+    }
+    if (this.live) this.say('live preview off')
+    this.live = false
+  }
+
   async command(cmd: string) {
     if (!this.sock) throw new Error('Wi-Fi base not open')
     if (cmd === 'ARM') {
       for (let i = 0; i < 3; i++) { this.sendAll(PKT.ARM, () => 0); this.broadcastCopy(PKT.ARM); await sleep(START_REPEAT_GAP_MS) }
       this.say(`ARM sent for show ${this.o.showId} to ${this.online()} costume${this.online() === 1 ? '' : 's'}`)
     } else if (cmd === 'START' || /^S\d+$/.test(cmd)) {
+      this.live = false
       const from = cmd === 'START' ? 0 : Number(cmd.slice(1))
       if (from >= this.showLengthMs) return this.say('start point is past the end of the show')
       this.runId = (this.runId + 1) & 255

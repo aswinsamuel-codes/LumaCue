@@ -58,6 +58,14 @@ the Costume view use that dancer's own numbers; they are saved in the browser an
 Show Mode has a **Simulation** switch (off by default): off shows one card per real costume (segments, LEDs, pins,
 firmware state, Wi-Fi status); on brings back the digital twin and the SIMULATE base station for rehearsing.
 
+## Live preview from Show Studio (Wi-Fi)
+
+With the Wi-Fi link on, Show Studio's **📡 Suit: LIVE** button sends every preview frame to the costumes
+(`PKT_FRAME`, ~30 frames/s, up to 450 LEDs per packet). The suit shows exactly what the preview shows while you
+play, pause or scrub, with no firmware upload, so you can check colours as you edit. Show Mode still plays the show
+stored in the firmware: download and upload it again after editing. The costume leaves live mode on ARM, START,
+when live is switched off, or 1.5 s after the last frame. ARM now blinks the whole costume amber 3 times.
+
 ## LED output, dithering and the steady-colour test (7 Dec 2026, tested on suit 1)
 
 - **I2S output is the default.** `LED_OUTPUT_I2S` at the top of costume.ino picks FastLED's driver: `1` (default)

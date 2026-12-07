@@ -194,9 +194,9 @@ void render() {
       memcpy_P(&c, &SHOW[n], sizeof(Cue));
       if (t >= c.startMs && t < c.startMs + c.durationMs) applyCue(c, t);
     }
-  } else if (state == ST_ARMED && millis() < armBlinkUntil && (millis() / 100) % 2) {
-    for (uint8_t i = 0; i < NUM_PIXELS; i++)
-      if (zoneOf(i) == 0) pixels[i] = { 255, 160, 0 };  // zone A blinks yellow = armed
+  } else if (state == ST_ARMED && millis() < armBlinkUntil && (armBlinkUntil - millis()) / 200 % 2) {
+    // Armed: every zone blinks amber 3 times (1.2 s), so the whole costume shows it got ARM.
+    for (uint8_t i = 0; i < NUM_PIXELS; i++) pixels[i] = { 160, 100, 0 };
   }
 }
 
@@ -266,7 +266,7 @@ void onPacket(const Packet& p) {
     case PKT_ARM:
       if (state != ST_RUNNING) {
         state = ST_ARMED;
-        armBlinkUntil = millis() + 600;
+        armBlinkUntil = millis() + 1200;
         Serial.println(F("ARMED"));
       }
       break;
