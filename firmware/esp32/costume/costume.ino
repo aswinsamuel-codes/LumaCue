@@ -27,6 +27,13 @@
 #include <esp_wifi.h>
 #include <esp_mac.h>
 #include <FastLED.h>
+// LED output driver. 1 (default): I2S1 with DMA, every strip in one parallel stream, so
+// CPU interrupts (Wi-Fi) can't disturb the LED timing; ran smoother on suit 1 (7 Dec 2026).
+// 0: RMT, one hardware channel per strip. Same frame time either way (~12 ms for 696 LEDs
+// on 8 strips: encoding on the CPU dominates).
+#ifndef LED_OUTPUT_I2S
+#define LED_OUTPUT_I2S 1
+#endif
 // FastLED 3.10.8 (and nearby 3.10.x releases) leak memory on every frame when a
 // costume has more strips than the ESP32 has RMT channels (8): the board runs out
 // of memory and restarts after about half a minute of animation. Fixed in 3.10.10.
@@ -535,8 +542,16 @@ void setup() {
                                         : F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
 
   buildZoneTable();
+#if LED_OUTPUT_I2S
+  FastLED.setExclusiveDriver<fl::Bus::FLEX_IO, 0>();
+  Serial.println(F("LED output: I2S (all strips in one DMA stream)"));
+#else
+  Serial.println(F("LED output: RMT (one channel per strip)"));
+#endif
   ADD_LED_STRIPS();
   FastLED.setBrightness(BRIGHTNESS);
+  // No temporal dithering: at ~70-100 frames/s it shows as flicker on dim colours and slow fades.
+  FastLED.setDither(DISABLE_DITHER);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MILLIAMPS);
   memset(pixels, 0, sizeof(pixels));
   output();
@@ -565,7 +580,7 @@ void setup() {
 #endif
   printSegments();
   startLedCheck();
-  Serial.println(F("USB commands: start [seconds] | stop | status | test | scan (Wi-Fi)"));
+  Serial.println(F("USB commands: start [seconds] | stop | status | test | fill R G B / fill off | scan (Wi-Fi)"));
   startTasks();
 }
 
@@ -592,7 +607,13 @@ void startLedCheck() {
 }
 
 // Overwrites the frame while the LED check runs; ends it after the last segment.
+// USB "fill R G B": hold one steady colour on every LED (wiring check: any flicker on a steady
+// colour is the hardware). "fill off" goes back to the show.
+volatile bool fillOn = false;
+Px fillColour;
+
 void drawLedCheck() {
+  if (fillOn) { for (uint16_t i = 0; i < NUM_PIXELS; i++) pixels[i] = fillColour; return; }
   if (!ledCheck) return;
   uint32_t step = (millis() - ledCheckStart) / LED_CHECK_STEP_MS;
   if (step >= NUM_ZONES) { ledCheck = false; memset(pixels, 0, sizeof(pixels)); return; }
@@ -656,10 +677,21 @@ void handleUsb(const char* s) {
     WiFi.setAutoReconnect(true);
     WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);  // back to joining the show router
 #endif
+  } else if (!strncmp(s, "fill", 4)) {
+    int r = 0, g = 0, b = 0;
+    if (sscanf(s + 4, "%d %d %d", &r, &g, &b) == 3) {
+      fillColour.r = constrain(r, 0, 255); fillColour.g = constrain(g, 0, 255); fillColour.b = constrain(b, 0, 255);
+      fillOn = true;
+      Serial.print(F("FILL ")); Serial.print(r); Serial.print(' '); Serial.print(g); Serial.print(' '); Serial.println(b);
+    } else {
+      fillOn = false;
+      memset(pixels, 0, sizeof(pixels));
+      Serial.println(F("FILL off"));
+    }
   } else if (!strcmp(s, "test")) {
     startLedCheck();
   } else if (*s) {
-    Serial.println(F("USB commands: start [seconds] | stop | status | test | scan (Wi-Fi)"));
+    Serial.println(F("USB commands: start [seconds] | stop | status | test | fill R G B / fill off | scan (Wi-Fi)"));
   }
 }
 

@@ -58,6 +58,18 @@ the Costume view use that dancer's own numbers; they are saved in the browser an
 Show Mode has a **Simulation** switch (off by default): off shows one card per real costume (segments, LEDs, pins,
 firmware state, Wi-Fi status); on brings back the digital twin and the SIMULATE base station for rehearsing.
 
+## LED output, dithering and the steady-colour test (7 Dec 2026, tested on suit 1)
+
+- **I2S output is the default.** `LED_OUTPUT_I2S` at the top of costume.ino picks FastLED's driver: `1` (default)
+  I2S1 with DMA, every strip in one parallel stream, so Wi-Fi interrupts can't disturb the LED timing; `0` RMT, one
+  channel per strip. The frame takes ~12 ms either way (696 LEDs, 8 strips): encoding on the CPU dominates, not the
+  wire time (~4.4 ms for the longest strip).
+- **Dithering is off.** FastLED's temporal dithering showed as a flickering "beat" on dim colours and slow fades
+  (the show's opening fade) at 70–100 frames/s.
+- **`fill R G B` / `fill off`** over USB holds every LED on one steady colour. Flicker on a steady colour is the
+  wiring (loose joints, data resistor, ground), not the software. Use 220–470 Ω in each data line (1 kΩ is too much
+  for the ESP32's 3.3 V signal), close to the first LED, soldered.
+
 ## Phone hotspot as the show network (6 Dec 2026, tested on hardware)
 
 A phone hotspot works as the "show router" for rehearsals. Three things made it work:

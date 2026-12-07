@@ -42,3 +42,12 @@ Gloves come later (Costume setup now has a Gloves section; free pins e.g. GPIO 4
 - Sending 696 LEDs takes ~12.8 ms, over the 10 ms frame: about 80 fps instead of 100. Timing is unaffected.
 - The show's preview peaks at ~10.4 A at full brightness; the firmware caps each costume at 1 A. Pick the brightness cap after the light test.
 - The automatic `PKT_DISCOVER` was verified in tests; on hardware the costume was brought online with one manual DISCOVER packet because the running dev server still had the old code. Confirm after the next app restart.
+
+## 7 Dec 2026 follow-up (adapter power, flicker)
+
+- LEDs now on a mains adapter; ESP32 on USB (or its own adapter, with grounds joined).
+- App server restarted: the costume came online by itself via `PKT_DISCOVER` (~9 s), confirming the hotspot fix.
+- Full show over Wi-Fi: 768 beacons, clock error −3 to +5 ms (median −1 ms), no link loss, heap steady.
+- Flicker: steady blue on every LED was solid, so the wiring carries data. The show's "beat" flicker came from
+  FastLED dithering on the opening fade: dithering turned off. LED output switched to I2S (Wi-Fi-proof). The owner
+  reports smoother lights; remaining glitches follow loose resistor joints (1 kΩ, being reworked).
