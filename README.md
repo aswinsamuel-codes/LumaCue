@@ -56,6 +56,7 @@ LumaCue is a complete toolchain for **synchronised LED costume shows**: a crew o
 | [`firmware/bench_sync_test/`](firmware/bench_sync_test/README.md) | Nano + NRF24 base station and test costume, wiring and bench test plan T1–T12 |
 | [`firmware/esp32/`](firmware/esp32/README.md) | ESP32 + ESP-NOW base and costume firmware, and flashing from the browser |
 | [`firmware/shows/`](firmware/shows/README.md) | Drop a downloaded show here and GitHub Actions compiles every costume's firmware |
+| [`shows/`](shows/suit1-song/README.md) | Finished shows with their costume setup: suit 1's song show, the two-suit version, and the scripts that built them |
 | [`led-dance-research/`](led-dance-research/README.md) | Research, hardware review, decision log and session reports |
 
 ## Download
@@ -123,9 +124,17 @@ The tests keep the TypeScript twin and the C++ firmware in step: the costume ren
 - [x] First ESP32 flash and bench run (6 Dec 2026: suit 1, 8 segments / 696 LEDs, LED check and test show over USB; see [session report](led-dance-research/session_report_2026-12-06_first_flash_wifi.md))
 - [x] First wireless run: suit 1 on a phone hotspot, ARM / START / BLACKOUT from Show Mode, clock within ±5 ms (6 Dec 2026)
 - [x] Custom animations: write your own effect code, run LED by LED on the ESP32
-- [ ] Full light test of suit 1 on battery with the music
+- [x] Flicker fixes: I2S LED output, dithering off, `fill` steady-colour test; ARM blinks the whole suit (7 Dec 2026)
+- [x] Live preview on the suit: Show Studio drives the costumes over Wi-Fi while you play, pause or scrub (7 Dec 2026)
+- [x] Hand-made show for the song: beat-tracked cues and 28 animations ([shows/suit1-song](shows/suit1-song/README.md))
+- [x] Suit 1's real LED layout in the twin, traced from the costume sketches (cap, blazer, belt, joggers, shoes)
+- [x] Full light test of suit 1 with the music (mains adapter, 7 Dec 2026)
+- [x] Stage animations for several suits: light passing between dancers, two-suit demo show ([shows/two-suits-song](shows/two-suits-song/README.md))
+- [ ] Full light test of suit 1 on battery
+- [ ] Power limit set to the suit's battery / adapter (now 1 A per costume)
 - [ ] Gloves on suit 1 (Costume setup → Gloves)
-- [ ] Suit 2, then both suits together
+- [ ] Suit 2, then both suits together ([checklist](shows/two-suits-song/README.md#adding-suit-2-checklist))
+- [ ] Show router instead of the phone hotspot
 - [ ] Live show with about 10 dancers (December 2026), then a demo video
 - [x] Desktop app for Windows, Linux and macOS (v0.2.0)
 - [ ] [PoseCue](https://github.com/aswinsamuel-codes/PoseCue): film a dancer and generate cues from their moves
