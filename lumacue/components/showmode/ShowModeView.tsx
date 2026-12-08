@@ -8,6 +8,7 @@ const Stage3D = dynamic(() => import('@/components/timeline/Stage3D'), { ssr: fa
 import BenchTestLog from '@/components/showmode/BenchTestLog'
 import CostumePanel from '@/components/showmode/CostumePanel'
 import CostumeSetupDialog from '@/components/timeline/CostumeSetupDialog'
+import AddDancerDialog from '@/components/costume/AddDancerDialog'
 import { buildLayout } from '@/lib/show/body'
 import { formatShowTime } from '@/lib/show/model'
 import { useShowPlayback } from '@/lib/show/playback'
@@ -35,6 +36,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
   const { view3d, setView3d, simulation, setSimulation } = useViewStore()
   // Costume setup for one dancer (LED counts and pins), opened from a costume card or the router table.
   const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
+  const [addDancer, setAddDancer] = useState(false)
   const layout = useMemo(() => buildLayout(zones), [zones])
   // Which costumes carry the show as it is now (by the last firmware download for each dancer).
   const { perDancer: firmware, toUpdate: staleCount } = useFirmwareStatus()
@@ -178,7 +180,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
             <p className="text-white/60 text-[10px] font-mono tracking-widest">COSTUMES · click one to set its LED counts and pins</p>
             <SimulationToggle on={false} onChange={setSimulation} />
           </div>
-          <div className="flex-1 min-h-0"><CostumePanel firmware={firmware} onSetup={(d) => { if (!running) setSetup({ dancer: d }) }} /></div>
+          <div className="flex-1 min-h-0"><CostumePanel firmware={firmware} onSetup={(d) => { if (!running) setSetup({ dancer: d }) }} onAdd={running ? undefined : () => setAddDancer(true)} /></div>
         </div>
       ) : (
       <div className="relative flex-1 min-w-0 rounded-xl border border-white/10 overflow-hidden">
@@ -429,6 +431,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
       </div>
       {benchLogOpen && <BenchTestLog onClose={() => setBenchLogOpen(false)} />}
       {setup && <CostumeSetupDialog dancer={setup.dancer} onDancer={(d) => setSetup({ dancer: d })} onClose={() => setSetup(null)} />}
+      {addDancer && <AddDancerDialog onClose={() => setAddDancer(false)} />}
     </div>
   )
 }

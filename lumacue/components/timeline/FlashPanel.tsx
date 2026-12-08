@@ -22,7 +22,8 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
   const [pct, setPct] = useState<number | null>(null)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
   const alive = useRef(true)
-  useEffect(() => () => { alive.current = false }, [])
+  // Set again on mount: React's development mode mounts, unmounts and mounts again.
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const refresh = useCallback(async () => {
     try {

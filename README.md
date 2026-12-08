@@ -133,6 +133,7 @@ The tests keep the TypeScript twin and the C++ firmware in step: the costume ren
 - [x] Suit 1 on a new hotspot; restart loop traced to a bad ground on the Belt strip, Belt moved to GPIO 13 (8 Dec 2026, [session report](led-dance-research/session_report_2026-12-08_flash_from_app.md))
 - [x] **Flash from LumaCue:** ⚡ Flash builds and uploads a costume's firmware over USB, then checks it joined the Wi-Fi (8 Dec 2026)
 - [x] Suit 2's ESP32 flashed from LumaCue as Dancer 2 and online on the hotspot (8 Dec 2026, bare board)
+- [x] **＋ Add dancer** in Show Studio and Show Mode: set the new suit's LED counts and GPIO pins (copied from Dancer 1), then flash its ESP32 (9 Dec 2026)
 - [ ] Full light test of suit 1 on battery
 - [ ] Power limit set to the suit's battery / adapter (now 1 A per costume)
 - [ ] Gloves on suit 1 (Costume setup → Gloves)

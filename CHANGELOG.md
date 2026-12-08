@@ -6,6 +6,7 @@ All notable changes to LumaCue. Versions follow [Semantic Versioning](https://se
 
 ### Added
 - **⚡ Flash Dancer N to USB board** in the Costume firmware dialog: LumaCue builds the dancer's ESP32 firmware and uploads it over USB with `arduino-cli`, shows the progress, and checks the board joined the Wi-Fi. No zip and no Arduino IDE needed. `/api/flash` is local-only, accepts only the costume sketch and listed USB ports, runs one flash at a time, deletes the sketch (with the Wi-Fi password) afterwards, and is off in Docker (`LUMACUE_FLASH=off`).
+- **＋ Add dancer** (Show Studio toolbar and a Show Mode card): set up the new suit's LED counts and GPIO pins, copied from Dancer 1 or another dancer, then flash its ESP32 in the same dialog.
 - Live preview on the suit from Show Studio; ARM blinks the whole costume.
 - Stage animations for several suits (`dancer`, `dancers` inputs) and a two-suit demo show.
 - Hand-made song show for suit 1 and its real LED layout in the twin.

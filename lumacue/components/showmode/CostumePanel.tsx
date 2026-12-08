@@ -4,13 +4,14 @@ import { useShowStore } from '@/store/useShowStore'
 import { zonesForDancer } from '@/lib/show/model'
 import { checkPins, segmentPins } from '@/lib/show/esp32-pins'
 import type { FirmwareState } from '@/lib/show/use-firmware-status'
+import { MAX_DANCERS } from '@/components/costume/AddDancerDialog'
 
 /**
  * Show Mode without the simulation: one card per real costume. What it is set up
  * with (segments, LEDs, pins), whether its firmware matches the show, and, on the
  * Wi-Fi link, whether it is online. Click a card to set its LED counts and pins.
  */
-export default function CostumePanel({ firmware, onSetup }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void }) {
+export default function CostumePanel({ firmware, onSetup, onAdd }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void; onAdd?: () => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
   const { zones, perDancer, baseKind, costumes } = useCostumeStore()
 
@@ -52,6 +53,17 @@ export default function CostumePanel({ firmware, onSetup }: { firmware: { dancer
           </button>
         )
       })}
+      {onAdd && dancers < MAX_DANCERS && (
+        <button
+          onClick={onAdd}
+          className="rounded-xl border border-dashed border-purple-500/40 bg-purple-500/[0.04] hover:bg-purple-500/[0.12] hover:border-purple-400/70 p-3 transition-all flex flex-col items-center justify-center gap-1 min-h-[150px] text-purple-200/80 hover:text-purple-100"
+          title="Add a dancer: set up their suit (LED counts, GPIO pins) and flash its ESP32"
+        >
+          <span className="text-3xl leading-none">＋</span>
+          <span className="text-sm font-semibold">Add dancer</span>
+          <span className="text-[10px] font-mono text-white/40">LEDs, pins, then flash</span>
+        </button>
+      )}
     </div>
   )
 }
