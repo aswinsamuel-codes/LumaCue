@@ -44,7 +44,9 @@ interface CostumeState {
   wifiSsid: string
   /** Its password: kept in memory only (never saved), typed before each firmware download session. */
   wifiPassword: string
-  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string }>) => void
+  /** The hotspot has no password (an open network): then an empty password is meant. */
+  wifiOpen: boolean
+  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string; wifiOpen: boolean }>) => void
   /** Show Mode over the show router: this computer becomes the base station (desktop app or npm run dev). */
   connectWifi: () => Promise<void>
   /** Keep the base station's show clock on the music (T command every 2 s). */
@@ -212,16 +214,17 @@ const COSTUME_KEY = 'lumacue.costume.v1'
 const LINK_KEY = 'lumacue.link.v1'
 
 /** Link mode and Wi-Fi name saved in this browser (not the password). */
-function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string } {
+function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string; wifiOpen: boolean } {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LINK_KEY) : null
     const v = raw ? JSON.parse(raw) : null
     return {
       link: v?.link === 'espnow' ? 'espnow' : 'wifi',
       wifiSsid: typeof v?.wifiSsid === 'string' ? v.wifiSsid.slice(0, 32) : '',
+      wifiOpen: v?.wifiOpen === true,
     }
   } catch {
-    return { link: 'wifi', wifiSsid: '' }
+    return { link: 'wifi', wifiSsid: '', wifiOpen: false }
   }
 }
 
@@ -367,8 +370,8 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
 
   setLink: (patch) => {
     set(patch)
-    const { link, wifiSsid } = get()
-    try { window.localStorage.setItem(LINK_KEY, JSON.stringify({ link, wifiSsid })) } catch { /* storage blocked */ }
+    const { link, wifiSsid, wifiOpen } = get()
+    try { window.localStorage.setItem(LINK_KEY, JSON.stringify({ link, wifiSsid, wifiOpen })) } catch { /* storage blocked */ }
   },
 
   connectWifi: async () => {

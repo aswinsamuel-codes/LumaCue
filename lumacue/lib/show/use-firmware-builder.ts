@@ -4,7 +4,7 @@ import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
 import { useFirmwareStore } from '@/store/useFirmwareStore'
 import { zonesForDancer } from '@/lib/show/model'
-import { buildFirmware, buildFirmwareForAll, checkWifi } from '@/lib/show/firmware-bundle'
+import { buildFirmware, buildFirmwareForAll, hotspotProblems } from '@/lib/show/firmware-bundle'
 import type { Board, FirmwareTemplates, LedOutput, StripSettings } from '@/lib/show/firmware-bundle'
 import { benchFingerprint } from '@/lib/show/bench'
 
@@ -16,7 +16,7 @@ export interface FirmwareTarget { dancer: number; board: Board; output: LedOutpu
  */
 export function useFirmwareBuilder() {
   const project = useShowStore((s) => s.project)
-  const { zones, perDancer, brightness, link, wifiSsid, wifiPassword } = useCostumeStore()
+  const { zones, perDancer, brightness, link, wifiSsid, wifiPassword, wifiOpen } = useCostumeStore()
   const recordDownload = useFirmwareStore((s) => s.recordDownload)
   const zoneIds = useMemo(() => zones.map((z) => z.id), [zones])
 
@@ -53,7 +53,7 @@ export function useFirmwareBuilder() {
       ? 'Flashing from LumaCue is for the ESP32 costume: choose ESP32 above'
       : link !== 'wifi'
         ? 'Flashing from LumaCue needs the Wi-Fi router link (ESP-NOW also needs a base station sketch: use the download)'
-        : checkWifi({ mode: 'wifi', ssid: wifiSsid, password: wifiPassword })[0] ?? null
+        : hotspotProblems({ mode: 'wifi', ssid: wifiSsid, password: wifiPassword, open: wifiOpen })[0] ?? null
 
   return { zoneIds, stripOf, firmwareFiles, recordFirmware, flashFiles, flashBlocked }
 }

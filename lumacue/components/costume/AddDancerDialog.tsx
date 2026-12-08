@@ -7,7 +7,7 @@ import { useCostumeStore } from '@/store/useCostumeStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import { zonesForDancer } from '@/lib/show/model'
 import { DEFAULT_PIN } from '@/lib/show/esp32-pins'
-import { checkWifi } from '@/lib/show/firmware-bundle'
+import HotspotSettings from '@/components/costume/HotspotSettings'
 import { useFirmwareBuilder } from '@/lib/show/use-firmware-builder'
 
 export const MAX_DANCERS = 12
@@ -20,7 +20,7 @@ export const MAX_DANCERS = 12
 export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
   const setProject = useShowStore((s) => s.setProject)
-  const { zones, perDancer, setDancerSegment, link, wifiSsid, wifiPassword, setLink } = useCostumeStore()
+  const { zones, perDancer, setDancerSegment, link, setLink } = useCostumeStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const { flashFiles, flashBlocked, recordFirmware } = useFirmwareBuilder()
   // The new dancer's index, fixed when the dialog opens.
@@ -77,7 +77,6 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
 
   const zs = zonesForDancer(zones, perDancer, dancer)
   const leds = zs.reduce((n, z) => n + z.leds, 0)
-  const wifiProblems = checkWifi({ mode: 'wifi', ssid: wifiSsid, password: wifiPassword })
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-sm p-4 pt-16 overflow-y-auto" onClick={cancel}>
@@ -136,32 +135,10 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
               <p className="text-emerald-300/90 text-[11px] font-mono mb-2">✓ Dancer {dancer + 1} added as a copy of Dancer {copiedFrom + 1}: same {zs.length} segments, {leds} LEDs and pins.</p>
             )}
             <p className="text-white/50 text-[11px] mb-3">
-              Dancer {dancer + 1} is in the show. Now put the firmware on their suit: type the show Wi-Fi (hotspot or router) name and password,
+              Dancer {dancer + 1} is in the show. Now put the firmware on their suit: type the hotspot name and password,
               plug the suit&apos;s ESP32 into this computer by USB, and flash. The firmware has the show, these LED counts and pins, and the Wi-Fi built in.
             </p>
-            <div className="rounded-lg border border-white/10 bg-black/30 p-3 mb-3 text-[11px] font-mono flex flex-wrap items-center gap-2">
-              <span className="text-white/40">WI-FI</span>
-              <input
-                value={wifiSsid}
-                onChange={(e) => setLink({ wifiSsid: e.target.value })}
-                placeholder="Hotspot or router name"
-                maxLength={32}
-                aria-label="Show Wi-Fi name"
-                className="w-44 bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white"
-              />
-              <input
-                type="password"
-                value={wifiPassword}
-                onChange={(e) => setLink({ wifiPassword: e.target.value })}
-                placeholder="Wi-Fi password"
-                maxLength={63}
-                autoComplete="off"
-                aria-label="Show Wi-Fi password"
-                title="Written into the costume firmware. Not saved by LumaCue"
-                className="w-40 bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white"
-              />
-              {wifiProblems.length === 0 && <span className="text-green-300/80">✓</span>}
-            </div>
+            <HotspotSettings />
             <FlashPanel
               dancer={dancer}
               makeFiles={() => flashFiles(dancer)}
