@@ -14,6 +14,7 @@ import AutoCueDialog from '@/components/timeline/AutoCueDialog'
 import SectionsDialog from '@/components/timeline/SectionsDialog'
 import AnimationsDialog, { useAnimationsDialog } from '@/components/timeline/AnimationsDialog'
 import RehearsalVideo from '@/components/timeline/RehearsalVideo'
+import FlashPanel from '@/components/timeline/FlashPanel'
 import { buildLayout } from '@/lib/show/body'
 import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
 import { cueSheetCsv } from '@/lib/show/cue-sheet'
@@ -173,32 +174,50 @@ export default function TimelineView({ active }: { active: boolean }) {
   const power = power100 && scalePower(power100, brightness)
 
   // Ready-to-upload sketches: the repo templates with this show, its length and the LED type filled in.
+  // Each dancer's firmware gets that dancer's own LED counts and pins.
+  const stripOf = (d: number) => {
+    const zs = zonesForDancer(zones, perDancer, d)
+    return { zoneLeds: zs.map((z) => z.leds), brightnessPct: brightness, shapes: zs, pins: zs.map((z) => z.pin), names: zs.map((z) => z.name), link: { mode: link, ssid: wifiSsid, password: wifiPassword } }
+  }
+  /** The sketch files for one dancer or all of them (throws with a message if they can't be built). */
+  const firmwareFiles = async (a: NonNullable<typeof arduino>, all: boolean) => {
+    const res = await fetch(`/api/firmware?board=${a.board}`)
+    const body = await res.json()
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
+    return all
+      ? buildFirmwareForAll(body as FirmwareTemplates, project, zoneIds, a.output, new Date(), stripOf, a.board)
+      : buildFirmware(body as FirmwareTemplates, project, zoneIds, a.dancer, a.output, new Date(), stripOf(a.dancer), a.board)
+  }
+  /** Remember which show these costumes now have, so Show Mode can say when firmware is out of date. */
+  const recordFirmware = (a: NonNullable<typeof arduino>, dancers: number[]) => {
+    for (const d of dancers) {
+      recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: a.output, board: a.board, ...stripOf(d) }), output: a.output, board: a.board, downloadedAt: Date.now() })
+    }
+  }
   const downloadFirmware = async (all: boolean) => {
     if (!arduino) return
     setArduino({ ...arduino, busy: true, error: undefined })
     try {
-      const res = await fetch(`/api/firmware?board=${arduino.board}`)
-      const body = await res.json()
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
-      // Each dancer's firmware gets that dancer's own LED counts and pins.
-      const stripOf = (d: number) => {
-        const zs = zonesForDancer(zones, perDancer, d)
-        return { zoneLeds: zs.map((z) => z.leds), brightnessPct: brightness, shapes: zs, pins: zs.map((z) => z.pin), names: zs.map((z) => z.name), link: { mode: link, ssid: wifiSsid, password: wifiPassword } }
-      }
-      const files = all
-        ? buildFirmwareForAll(body as FirmwareTemplates, project, zoneIds, arduino.output, new Date(), stripOf, arduino.board)
-        : buildFirmware(body as FirmwareTemplates, project, zoneIds, arduino.dancer, arduino.output, new Date(), stripOf(arduino.dancer), arduino.board)
+      const files = await firmwareFiles(arduino, all)
       const folder = `lumacue_${safeFileName(project.name)}_${arduino.board}_${all ? 'all_dancers' : `dancer${arduino.dancer + 1}`}`
       downloadBlob(makeZip(files.map((f) => ({ path: `${folder}/${f.path}`, text: f.text }))), `${folder}.zip`)
-      for (const d of all ? Array.from({ length: project.dancers }, (_, i) => i) : [arduino.dancer]) {
-        recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: arduino.output, board: arduino.board, ...stripOf(d) }), output: arduino.output, board: arduino.board, downloadedAt: Date.now() })
-      }
+      recordFirmware(arduino, all ? Array.from({ length: project.dancers }, (_, i) => i) : [arduino.dancer])
       addLog('SYNC', `Show · firmware for ${all ? `all ${project.dancers} dancers` : `Dancer ${arduino.dancer + 1}`} downloaded (${folder}.zip, ${formatShowTime(project.lengthMs)})`)
       setArduino({ ...arduino, busy: false })
     } catch (e) {
       setArduino({ ...arduino, busy: false, error: (e as Error).message })
     }
   }
+  // Flash over USB: only the costume sketch (Wi-Fi link: no base station).
+  const flashFiles = async () => {
+    if (!arduino) throw new Error('Open the firmware dialog first')
+    return (await firmwareFiles(arduino, false)).filter((f) => f.path.startsWith('costume/'))
+  }
+  const flashBlocked = !arduino || arduino.board !== 'esp32'
+    ? 'Flashing from LumaCue is for the ESP32 costume: choose ESP32 above'
+    : link !== 'wifi'
+      ? 'Flashing from LumaCue needs the Wi-Fi router link (ESP-NOW also needs a base station sketch: use the download)'
+      : checkWifi({ mode: 'wifi', ssid: wifiSsid, password: wifiPassword })[0] ?? null
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0">
@@ -461,6 +480,17 @@ export default function TimelineView({ active }: { active: boolean }) {
               <p className="text-white/40 text-[11px] font-mono mb-3">
                 Dancer {arduino.dancer + 1} segments → pins: {dialogZones.slice(0, BOARD_LIMITS.esp32.maxZones).map((z, i) => `${z.name} ${z.leds} LEDs @ GPIO ${segmentPins(dialogZones.map((x) => x.pin), dialogZones.length)[i]}`).join(' · ')}
               </p>
+            )}
+            {arduino.board === 'esp32' && (
+              <FlashPanel
+                dancer={arduino.dancer}
+                makeFiles={flashFiles}
+                blocked={flashBlocked}
+                onFlashed={() => {
+                  recordFirmware(arduino, [arduino.dancer])
+                  addLog('SYNC', `Show · firmware for Dancer ${arduino.dancer + 1} flashed over USB (${formatShowTime(project.lengthMs)})`)
+                }}
+              />
             )}
             {arduino.error && <p className="text-red-400 text-[11px] font-mono mb-3">Couldn&apos;t build the sketches: {arduino.error}</p>}
 

@@ -25,7 +25,7 @@ LumaCue is a complete toolchain for **synchronised LED costume shows**: a crew o
 
 - **Show Studio** (web app): load a song, see its waveform, beat grid and energy sections, and draw light clips on a timeline for all dancers or one dancer at a time. **✨ Auto cues** writes a first draft from the music.
 - **Digital twin:** previews every costume as the firmware will actually light it, before anything is flashed.
-- **Firmware generator:** turns the show into Arduino sketches for every dancer, with a preflight report (cue budget, power draw, battery runtime, clips that will look different on the hardware).
+- **Firmware generator:** turns the show into Arduino sketches for every dancer, with a preflight report (cue budget, power draw, battery runtime, clips that will look different on the hardware). **⚡ Flash** uploads it straight to a costume on USB, with no download or Arduino IDE.
 - **Show Mode:** arms and starts the costumes over radio, keeps them locked to the music, and has instant BLACKOUT and rehearse-from-any-section.
 
 **Costumes play the show from their own memory.** The laptop only starts them and nudges their clocks, so a radio drop or a laptop crash doesn't stop the show.
@@ -45,8 +45,8 @@ LumaCue is a complete toolchain for **synchronised LED costume shows**: a crew o
 | Piece | Hardware | Status |
 |---|---|---|
 | Bench prototype | Arduino Nano + NRF24L01+, 5 mm bi-colour LEDs or WS2812B | Compiles (5–13 KB flash). **Not yet run on real hardware** |
-| Show costume | ESP32 on the show's **Wi-Fi router** (LumaCue desktop app is the base station; ESP-NOW + base board still possible), WS2812B strips, **up to 16 segments each on its own GPIO pin** (LED counts and pins set in Costume Setup, written into the firmware), dual-core (radio on core 0, rendering on core 1) | **Compiles** (5 Dec 2026, macOS, core 3.3.12: base 67 %, 11-segment Wi-Fi suit 75 % of flash). **Not yet flashed or run on an ESP32** |
-| Show Studio | Any laptop, Chrome or Edge (Web Serial for USB) | Working, 170+ automated tests |
+| Show costume | ESP32 on the show's **Wi-Fi router** (LumaCue desktop app is the base station; ESP-NOW + base board still possible), WS2812B strips, **up to 16 segments each on its own GPIO pin** (LED counts and pins set in Costume Setup, written into the firmware), dual-core (radio on core 0, rendering on core 1) | **Running on suit 1** (8 segments, 696 LEDs, song show on a phone hotspot). Suit 2's board flashed from LumaCue and online (8 Dec 2026) |
+| Show Studio | Any laptop, Chrome or Edge (Web Serial for USB) | Working, 230+ automated tests |
 
 ## Repository layout
 
@@ -78,8 +78,8 @@ npm run dev            # open http://localhost:3000
 
 1. **Costume setup:** pick a template (Bench test, Hand bands + jacket, Full suit, **LED suit (segments)**…), then type each segment's LED count and pick its ESP32 GPIO pin.
 2. **Load music**, then press **✨ Auto cues**, and edit the clips on the timeline.
-3. **Preview** on the digital twin, then **Costume firmware** downloads one dancer or all dancers.
-4. Flash the sketches (Arduino IDE, or GitHub Actions plus browser flashing for ESP32).
+3. **Preview** on the digital twin, then open **Costume firmware**.
+4. Plug the costume's ESP32 in by USB and click **⚡ Flash Dancer N to USB board** (needs `arduino-cli`, see below). Or download the sketches for one dancer or all dancers and flash them with the Arduino IDE, or with GitHub Actions plus browser flashing.
 5. **Show Mode:** CONNECT WI-FI (costumes on the show router, see [`firmware/esp32/`](firmware/esp32/README.md)), or CONNECT USB for a base station board, or SIMULATE without hardware; then ARM, then START.
 
 Full workflow: [`lumacue/README.md`](lumacue/README.md).
@@ -130,13 +130,20 @@ The tests keep the TypeScript twin and the C++ firmware in step: the costume ren
 - [x] Suit 1's real LED layout in the twin, traced from the costume sketches (cap, blazer, belt, joggers, shoes)
 - [x] Full light test of suit 1 with the music (mains adapter, 7 Dec 2026)
 - [x] Stage animations for several suits: light passing between dancers, two-suit demo show ([shows/two-suits-song](shows/two-suits-song/README.md))
+- [x] Suit 1 on a new hotspot; restart loop traced to a bad ground on the Belt strip, Belt moved to GPIO 13 (8 Dec 2026, [session report](led-dance-research/session_report_2026-12-08_flash_from_app.md))
+- [x] **Flash from LumaCue:** ⚡ Flash builds and uploads a costume's firmware over USB, then checks it joined the Wi-Fi (8 Dec 2026)
+- [x] Suit 2's ESP32 flashed from LumaCue as Dancer 2 and online on the hotspot (8 Dec 2026, bare board)
 - [ ] Full light test of suit 1 on battery
 - [ ] Power limit set to the suit's battery / adapter (now 1 A per costume)
 - [ ] Gloves on suit 1 (Costume setup → Gloves)
-- [ ] Suit 2, then both suits together ([checklist](shows/two-suits-song/README.md#adding-suit-2-checklist))
+- [ ] Suit 2's strips wired and set up, then both suits together ([checklist](shows/two-suits-song/README.md#adding-suit-2-checklist))
+- [ ] **Flash-once firmware:** one firmware for every suit, flashed once; the show, LED layout and pins sent over Wi-Fi (**Send to suits**) and saved on the suit (needs an animation interpreter on the ESP32)
+- [ ] Wi-Fi name and password set over USB or from a phone, so a new hotspot never needs a new build
+- [ ] Flash in the browser itself (Web Serial + esptool-js) on laptops without arduino-cli
 - [ ] Show router instead of the phone hotspot
 - [ ] Live show with about 10 dancers (December 2026), then a demo video
 - [x] Desktop app for Windows, Linux and macOS (v0.2.0)
+- [ ] Offline all-in-one installers for macOS, Windows and Linux: everything works without internet, flashing toolchain included (future)
 - [ ] [PoseCue](https://github.com/aswinsamuel-codes/PoseCue): film a dancer and generate cues from their moves
 - [ ] Signed radio packets, so other transmitters can't inject commands
 - [ ] DMX / Art-Net output for stage lights

@@ -190,6 +190,18 @@ constexpr uint8_t  ZONE_PINS[NUM_ZONES] = { 23, 27, 14, 32, 33, 18, 19, 25, 26, 
 - Compiled 5 Dec 2026 with an 11-segment suit and a 3-minute auto-cued show: 982,731 bytes (74 % of flash).
   **Not yet run on hardware.**
 
+## Flash from LumaCue: no download, no Arduino IDE (8 Dec 2026, tested)
+
+Show Studio → **Costume firmware** → choose the dancer, the **Wi-Fi router** link, the hotspot or router name and password → plug the costume's ESP32 into this computer by USB → **⚡ Flash Dancer N to USB board**.
+
+LumaCue builds that dancer's firmware and uploads it (460800 baud, then 115200 if that fails), checks the upload, and watches the board start: it reports **"joined the Wi-Fi at …"**, or what went wrong. Show Mode then shows the firmware as matching the show.
+
+- Needs `arduino-cli` with `esp32:esp32` 3.3.12 and FastLED 3.10.10 on this computer (setup in the [main README](../../README.md#compiling-the-esp32-firmware-on-macos--linux)). It uses `~/.lumacue-arduino/arduino-cli.yaml` if that file exists; `LUMACUE_ARDUINO_CLI` and `LUMACUE_ARDUINO_CONFIG` override the program and config.
+- Only Show Studio on this computer can flash (same checks as the Wi-Fi link), only the costume sketch is accepted, and the sketch with the Wi-Fi password is deleted after the build. `LUMACUE_FLASH=off` turns it off.
+- **"The board didn't answer"**: hold BOOT while you click Flash, or try another USB cable (charge-only cables don't carry data).
+- **"Port in use"**: close the Arduino Serial Monitor.
+- **"Flashed, but the board keeps restarting"** (`TG1WDT_SYS_RESET` in the log, right after "LED output: …"): check the strip wiring and grounds. On suit 1 this was a bad ground on the Belt strip ([session report](../../led-dance-research/session_report_2026-12-08_flash_from_app.md)).
+
 ## Get the firmware
 
 Show Studio → **→ Costume firmware** → Board **ESP32 (ESP-NOW)** → download one dancer or **All dancers**. The zip contains `base/base.ino` and `costume/costume.ino` (or `dancer_NN/costume/costume.ino`), with the show, its length, the zone sizes and brightness already filled in.

@@ -19,7 +19,8 @@ Open `two-suits-song-show.lumacue.json` in Show Studio, then load the song with 
 1. Show Studio: set **Dancers** to 2. Open this show, or your own.
 2. Costume setup → **Dancer 2**: enter suit 2's LED count and GPIO pin for each segment if they differ from suit 1.
    Gloves: the Gloves section (all dancers) asks for their LED count and pins.
-3. Firmware download → **Dancer 2** (with the hotspot or router name and password) → upload to suit 2's ESP32.
+3. Costume firmware → **Dancer 2** (with the hotspot or router name and password) → plug suit 2's ESP32 in by USB → **⚡ Flash Dancer 2 to USB board**
+   (or download the zip and upload it with the Arduino IDE). Done for suit 2's bare board on 8 Dec 2026: it joined the hotspot as Dancer 2.
    Each suit knows its dancer number and the dancer count, so the Stage animations know where it stands.
 4. Show Mode → **Connect Wi-Fi**: both suits appear. ARM blinks both; START runs both on one clock.
 5. Show Studio → **📡 Suit: LIVE** drives both suits live while you edit.

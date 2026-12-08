@@ -2,6 +2,20 @@
 
 All notable changes to LumaCue. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **⚡ Flash Dancer N to USB board** in the Costume firmware dialog: LumaCue builds the dancer's ESP32 firmware and uploads it over USB with `arduino-cli`, shows the progress, and checks the board joined the Wi-Fi. No zip and no Arduino IDE needed. `/api/flash` is local-only, accepts only the costume sketch and listed USB ports, runs one flash at a time, deletes the sketch (with the Wi-Fi password) afterwards, and is off in Docker (`LUMACUE_FLASH=off`).
+- Live preview on the suit from Show Studio; ARM blinks the whole costume.
+- Stage animations for several suits (`dancer`, `dancers` inputs) and a two-suit demo show.
+- Hand-made song show for suit 1 and its real LED layout in the twin.
+
+### Fixed
+- Flicker on the strips: I2S LED output by default, dithering off.
+
+### Hardware notes
+- Suit 1's restart loop (`TG1WDT_SYS_RESET` right after start-up) was a bad ground on the Belt strip, not firmware; Belt now on GPIO 13. See `led-dance-research/session_report_2026-12-08_flash_from_app.md`.
+
 ## [0.2.0] - 2026-11-23 (desktop app)
 
 ### Added
