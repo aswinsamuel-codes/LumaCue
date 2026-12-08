@@ -2,6 +2,8 @@
 import { useState, useEffect } from 'react'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { signOut, useSessionStore } from '@/store/useSessionStore'
+import { useAiKeyStore } from '@/store/useAiKeyStore'
 
 function Clock() {
   const [time, setTime] = useState(() => new Date().toLocaleTimeString('en-US', { hour12: false }))
@@ -48,6 +50,9 @@ export default function TopBar() {
   const { bandLink, reconnectHardware } = useDashboardStore()
   const baseConnected = useCostumeStore((s) => s.baseConnected)
   const baseKind = useCostumeStore((s) => s.baseKind)
+  const user = useSessionStore((s) => s.user)
+  const peopleOpen = useSessionStore((s) => s.peopleOpen)
+  const aiKey = useAiKeyStore((s) => s.key)
 
   return (
     <header className="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-black/40 backdrop-blur-sm shrink-0">
@@ -81,6 +86,29 @@ export default function TopBar() {
           title={baseKind === 'simulator' ? 'Simulated base station: no costumes are being controlled' : baseConnected ? (baseKind === 'wifi' ? 'This computer is the base station on the show router (Wi-Fi)' : 'Base station connected over USB') : 'Connect it from the Show Mode tab; reconnects automatically after that'}
         />
         <Clock />
+        {user?.role === 'admin' && (
+          <button type="button" onClick={() => useSessionStore.setState({ peopleOpen: !peopleOpen })} aria-pressed={peopleOpen}
+            title="Admin: add, rename, reset codes and remove people"
+            className={`px-3 py-1.5 rounded-lg border text-[10px] font-mono tracking-wider transition-all ${peopleOpen ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : 'border-amber-300/20 bg-amber-300/5 hover:bg-amber-300/10 text-amber-200/80'}`}>
+            👥 PEOPLE
+          </button>
+        )}
+        <div className="flex items-center rounded-lg border border-white/10 bg-white/5">
+          <button type="button" onClick={() => useSessionStore.setState({ profileOpen: true })}
+            title="My profile: your AI model API key"
+            className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-l-lg hover:bg-white/10 transition-all">
+            <span className="relative w-6 h-6 rounded-full bg-gradient-to-br from-cyan-500/40 via-purple-500/40 to-pink-500/40 border border-white/10 flex items-center justify-center text-white text-[10px] font-bold">
+              {user?.name.trim()[0]?.toUpperCase() ?? '?'}
+              {!aiKey && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-300" aria-label="No AI key in your profile" />}
+            </span>
+            <span className="text-white/60 text-xs max-w-[9rem] truncate">{user?.name ?? 'Signed in'}</span>
+          </button>
+          <button type="button" onClick={() => { void signOut() }}
+            title="Save and lock the screen so another person can sign in to their own shows"
+            className="px-3 py-1.5 border-l border-white/10 rounded-r-lg hover:bg-white/10 text-white/30 hover:text-white/70 text-[10px] font-mono tracking-wider transition-all">
+            SIGN OUT
+          </button>
+        </div>
       </div>
     </header>
   )

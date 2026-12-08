@@ -4,12 +4,14 @@ import { useCostumeStore } from '@/store/useCostumeStore'
 import { PLACEMENTS, PLACEMENT_LABELS } from '@/lib/show/body'
 import type { Placement } from '@/lib/show/body'
 import PathEditor from '@/components/timeline/PathEditor'
+import CostumeDesignSection from '@/components/costume/CostumeDesignSection'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { CURRENT_LIMIT_MA, MA_FULL_WHITE, MA_ONE_COLOUR } from '@/lib/show/checklist'
 import { checkPins, DEFAULT_PIN, ESP32_LED_PINS, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
 import { BOARD_LIMITS } from '@/lib/show/bench'
 import { zonesForDancer } from '@/lib/show/model'
 import { useShowStore } from '@/store/useShowStore'
+import { useRemoveDancer } from '@/lib/show/use-remove-dancer'
 
 const POWER_BANK_MAH = 5000
 const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
@@ -21,6 +23,7 @@ const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
 export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: number | null; onDancer?: (d: number | null) => void }) {
   const { zones: shared, perDancer, brightness, addZone, addGloves, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
   const dancers = useShowStore((s) => s.project.dancers)
+  const removeDancer = useRemoveDancer()
   const own = dancer === null ? null : perDancer[dancer] ?? {}
   // What this costume really has: the shared setup, or this dancer's own counts and pins.
   const zones = dancer === null ? shared : zonesForDancer(shared, perDancer, dancer)
@@ -66,11 +69,22 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
             <b>Dancer {dancer + 1}&apos;s costume.</b> Count the LEDs on each strip and pick the GPIO pin its data wire goes to.
             Both are written into this dancer&apos;s firmware. Purple = this dancer&apos;s own value; the rest are the same as all dancers.
           </span>
-          {own && Object.keys(own).length > 0 && (
-            <button onClick={() => resetDancer(dancer)} className="shrink-0 text-[10px] font-mono text-purple-200/70 hover:text-white underline" title="Forget this dancer's own counts and pins">
-              reset
-            </button>
-          )}
+          <span className="shrink-0 flex flex-col items-end gap-1">
+            {own && Object.keys(own).length > 0 && (
+              <button onClick={() => resetDancer(dancer)} className="text-[10px] font-mono text-purple-200/70 hover:text-white underline" title="Forget this dancer's own counts and pins">
+                reset
+              </button>
+            )}
+            {onDancer && dancers > 1 && dancer < dancers && (
+              <button
+                onClick={() => { void removeDancer(dancer).then((ok) => { if (ok) onDancer(null) }) }}
+                className="text-[10px] font-mono text-red-300/70 hover:text-red-200 underline"
+                title={`Remove Dancer ${dancer + 1} from the show`}
+              >
+                remove dancer
+              </button>
+            )}
+          </span>
         </div>
       )}
       {/* Ready-made costumes: zone ids stay a, b, c… so sections keep pointing at the same parts */}
@@ -87,6 +101,7 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
           </button>
         ))}
       </div>}
+      {dancer === null && <CostumeDesignSection />}
       {dancer === null && zones.length > 3 && (
         <p className="text-yellow-300/70 text-[10px] font-mono mb-2">
           The Nano bench firmware drives the first 3 segments only. The ESP32 firmware drives up to {BOARD_LIMITS.esp32.maxZones}, each on its GPIO pin below.

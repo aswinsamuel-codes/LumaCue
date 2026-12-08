@@ -11,7 +11,7 @@ import { MAX_DANCERS } from '@/components/costume/AddDancerDialog'
  * with (segments, LEDs, pins), whether its firmware matches the show, and, on the
  * Wi-Fi link, whether it is online. Click a card to set its LED counts and pins.
  */
-export default function CostumePanel({ firmware, onSetup, onAdd }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void; onAdd?: () => void }) {
+export default function CostumePanel({ firmware, onSetup, onAdd, onRemove }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void; onAdd?: () => void; onRemove?: (dancer: number) => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
   const { zones, perDancer, baseKind, costumes } = useCostumeStore()
 
@@ -26,13 +26,16 @@ export default function CostumePanel({ firmware, onSetup, onAdd }: { firmware: {
         const fw = firmware.find((f) => f.dancer === d)?.state ?? 'never'
         const c = costumes.find((x) => x.dancer === d + 1)
         return (
-          <button
+          <div
             key={d}
+            role="button"
+            tabIndex={0}
             onClick={() => onSetup(d)}
-            className="text-left rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] hover:border-purple-500/40 p-3 transition-all"
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSetup(d) } }}
+            className="group relative text-left rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] hover:border-purple-500/40 p-3 transition-all cursor-pointer"
             title={`Set Dancer ${d + 1}'s LED counts and GPIO pins`}
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-2 gap-2">
               <span className="text-white text-sm font-semibold">Dancer {d + 1}</span>
               {baseKind === 'wifi' && (
                 <span className={`text-[10px] font-mono ${c?.online ? (c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
@@ -49,8 +52,20 @@ export default function CostumePanel({ firmware, onSetup, onAdd }: { firmware: {
               firmware: {fw === 'ok' ? 'matches this show ✓' : fw === 'stale' ? 'out of date: download again' : 'not downloaded yet'}
             </p>
             {baseKind === 'wifi' && c && <p className="text-white/25 text-[10px] font-mono mt-0.5">{c.ip}</p>}
-            <p className="text-purple-300/60 text-[10px] font-mono mt-2">⚙ LEDs &amp; pins →</p>
-          </button>
+            <div className="flex items-center justify-between mt-2">
+              <p className="text-purple-300/60 text-[10px] font-mono">⚙ LEDs &amp; pins →</p>
+              {onRemove && dancers > 1 && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onRemove(d) }}
+                  className="text-[10px] font-mono text-white/25 hover:text-red-300 px-1"
+                  title={`Remove Dancer ${d + 1} from the show`}
+                  aria-label={`Remove Dancer ${d + 1}`}
+                >
+                  ✕ remove
+                </button>
+              )}
+            </div>
+          </div>
         )
       })}
       {onAdd && dancers < MAX_DANCERS && (

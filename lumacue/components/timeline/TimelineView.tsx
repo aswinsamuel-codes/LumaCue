@@ -16,6 +16,7 @@ import AnimationsDialog, { useAnimationsDialog } from '@/components/timeline/Ani
 import RehearsalVideo from '@/components/timeline/RehearsalVideo'
 import FlashPanel from '@/components/timeline/FlashPanel'
 import AddDancerDialog, { MAX_DANCERS } from '@/components/costume/AddDancerDialog'
+import TwinBuilder from '@/components/twin/TwinBuilder'
 import { buildLayout } from '@/lib/show/body'
 import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
 import { cueSheetCsv } from '@/lib/show/cue-sheet'
@@ -64,6 +65,7 @@ export default function TimelineView({ active }: { active: boolean }) {
   // Costume setup dialog: shared (dancer null) or one dancer's own LED counts and pins.
   const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
   const [addDancer, setAddDancer] = useState(false)
+  const [twinBuilder, setTwinBuilder] = useState(false)
   const [autoOpen, setAutoOpen] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
@@ -230,6 +232,13 @@ export default function TimelineView({ active }: { active: boolean }) {
               ＋ Dancer
             </button>
             <button
+              className={`${btn} bg-cyan-500/10 border-cyan-500/40 text-cyan-100 hover:bg-cyan-500/25`}
+              onClick={() => setTwinBuilder(true)}
+              title="Sketch → Twin: draw the LED strips on a dummy, or let the AI read your costume sketches"
+            >
+              ✏️ Sketch → Twin
+            </button>
+            <button
               className={view3d ? btnOn : btnIdle}
               onClick={() => setView3d(!view3d)}
               title={costumeView ? '3D shows the preview; switch Costume view back to Preview to see it' : 'Turn the twin into a 3D stage you can rotate'}
@@ -385,6 +394,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       {/* Costume setup: edits update the digital twin behind the dialog live */}
       {setup && <CostumeSetupDialog dancer={setup.dancer} onDancer={(d) => setSetup({ dancer: d })} onClose={() => setSetup(null)} />}
       {addDancer && <AddDancerDialog onClose={() => setAddDancer(false)} />}
+      {twinBuilder && <TwinBuilder onClose={() => setTwinBuilder(false)} />}
 
       {/* Firmware export */}
       {arduino && (

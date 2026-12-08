@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef } from 'react'
 import { ALL_DANCERS, EFFECT_BY_ID, clipLabel, formatShowTime, trackLabel } from '@/lib/show/model'
+import { useRemoveDancer } from '@/lib/show/use-remove-dancer'
 import type { Clip } from '@/lib/show/model'
 import type { AudioAnalysis } from '@/lib/show/analyze'
 import { useShowStore } from '@/store/useShowStore'
@@ -73,6 +74,7 @@ function waveformPath(peaks: Float32Array, points: number) {
 
 export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek, onDancerSetup }: Props) {
   const { project, selectedClipId, selectedTrack, selectClip, selectTrack, addClip, updateClip, checkpoint } = useShowStore()
+  const removeDancer = useRemoveDancer()
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; mode: 'move' | 'l' | 'r'; x: number; y: number; startMs: number; durationMs: number; trackIdx: number; moved: boolean } | null>(null)
 
@@ -226,6 +228,16 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
                     aria-label={`${trackLabel(track)} costume setup`}
                   >
                     ⚙
+                  </button>
+                )}
+                {track !== ALL_DANCERS && project.dancers > 1 && (
+                  <button
+                    onClick={() => { void removeDancer(track) }}
+                    className="px-1.5 text-[11px] text-white/25 hover:text-red-300"
+                    title={`Remove ${trackLabel(track)} from the show`}
+                    aria-label={`Remove ${trackLabel(track)}`}
+                  >
+                    ✕
                   </button>
                 )}
               </div>

@@ -11,6 +11,7 @@ import { PLACEMENTS } from '@/lib/show/body'
 import { parseCostume } from '@/lib/show/model'
 import type { DancerSegment, PerDancer } from '@/lib/show/model'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
+import { withoutDancer } from '@/lib/show/dancers'
 import type { Placement, StripPath } from '@/lib/show/body'
 
 export interface CostumeZone {
@@ -28,6 +29,8 @@ interface CostumeState {
   perDancer: PerDancer
   /** Set (or with null, go back to the shared value for) one dancer's LED count or pin on a segment. */
   setDancerSegment: (dancer: number, zoneId: string, patch: { leds?: number | null; pin?: number | null }) => void
+  /** Forget a removed dancer's own counts and pins; later dancers' move down one. */
+  removeDancerSetup: (dancer: number) => void
   /** Use the shared setup again for every segment of this dancer. */
   resetDancer: (dancer: number) => void
   brightness: number          // % of full, applied in costume firmware
@@ -319,6 +322,8 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     })
   },
 
+  removeDancerSetup: (dancer) => set((s) => ({ perDancer: withoutDancer(s.perDancer, dancer) })),
+
   resetDancer: (dancer) => {
     set((s) => {
       const perDancer = { ...s.perDancer }
@@ -463,3 +468,8 @@ useCostumeStore.subscribe((s, prev) => {
   if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer) return
   try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer })) } catch { /* storage blocked */ }
 })
+
+/** Load the costume setup saved in this browser again (after a different person signs in). */
+export function reloadCostumeFromStorage() {
+  useCostumeStore.setState(loadCostume())
+}

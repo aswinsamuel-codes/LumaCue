@@ -5,6 +5,7 @@ import { spreadAcrossDancers } from '@/lib/show/spread'
 import type { SpreadOrder } from '@/lib/show/spread'
 import type { CustomAnimation } from '@/lib/show/animation'
 import { MAX_ANIMATIONS, MAX_NAME_LENGTH } from '@/lib/show/animation'
+import { clipsWithoutDancer } from '@/lib/show/dancers'
 
 /** What undo/redo restores: the clips and the sections. */
 interface Snapshot {
@@ -69,6 +70,8 @@ interface ShowState {
   duplicateClip: (id: string) => void
   setProject: (patch: Partial<Omit<ShowProject, 'version' | 'clips'>>) => void
   replaceProject: (project: ShowProject) => void
+  /** Take a dancer out of the show: their clips go, later dancers move up one. Clears undo (it can't be undone). */
+  removeDancer: (dancer: number) => void
   /** Swap the project without clearing undo (used when only show-level settings change). */
   replaceProjectKeepHistory: (project: ShowProject) => void
   /** Adds generated clips as one undo step, optionally replacing everything. */
@@ -223,6 +226,15 @@ export const useShowStore = create<ShowState>((set, get) => {
       commit(replace ? clips : [...get().project.clips, ...clips], { selectedClipId: null })
     },
 
+    removeDancer: (dancer) => {
+      const { project, selectedTrack } = get()
+      if (project.dancers <= 1 || dancer < 0 || dancer >= project.dancers) return
+      const next = { ...project, dancers: project.dancers - 1, clips: clipsWithoutDancer(project.clips, dancer) }
+      const track = selectedTrack === ALL_DANCERS || selectedTrack < dancer ? selectedTrack : selectedTrack === dancer ? ALL_DANCERS : selectedTrack - 1
+      set({ project: next, past: [], future: [], selectedClipId: null, selectedTrack: track })
+      saveSoon(next)
+    },
+
     replaceProjectKeepHistory: (project) => {
       set({ project })
       saveSoon(project)
@@ -234,3 +246,17 @@ export const useShowStore = create<ShowState>((set, get) => {
     },
   }
 })
+
+/** Write a pending save now (before someone signs out, so it lands in their workspace). */
+export function flushShowSave() {
+  if (!saveTimer) return
+  clearTimeout(saveTimer)
+  saveTimer = null
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(useShowStore.getState().project)) } catch { /* storage full or blocked */ }
+}
+
+/** Load the show saved in this browser again (after a different person signs in). */
+export function reloadShowFromStorage() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
+  useShowStore.setState({ project: loadSaved(), past: [], future: [], selectedClipId: null, selectedTrack: ALL_DANCERS })
+}

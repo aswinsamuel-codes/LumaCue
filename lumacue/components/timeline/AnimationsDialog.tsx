@@ -8,6 +8,7 @@ import { ALL_DANCERS, trackLabel, zonesForDancer } from '@/lib/show/model'
 import { hexToRgb } from '@/lib/show/render'
 import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { confirmDialog } from '@/store/useConfirmStore'
 
 /** Opens the Animations dialog from anywhere (toolbar, Inspector). editId: open that animation; 'new': start a new one. */
 export const useAnimationsDialog = create<{ open: { editId: string | null } | null; show: (editId?: string | null) => void; close: () => void }>((set) => ({
@@ -106,10 +107,14 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
                 trackText={trackLabel(selectedTrack)}
                 onSave={(patch) => updateAnimation(step.id, patch)}
                 onAdd={() => { addClip(selectedTrack, timeMs, 'custom', step.id); onClose() }}
-                onDelete={() => {
+                onDelete={async () => {
                   const n = uses(step.id)
                   const name = anims.find((a) => a.id === step.id)?.name ?? ''
-                  if (!window.confirm(`Delete "${name}"?${n ? ` Its ${n} clip${n === 1 ? '' : 's'} on the timeline will be removed too.` : ''}`)) return
+                  if (!(await confirmDialog({
+                    title: `Delete “${name}”?`,
+                    body: n ? [`Its ${n} clip${n === 1 ? '' : 's'} on the timeline will be removed too.`] : undefined,
+                    confirmLabel: 'Delete', tone: 'danger',
+                  }))) return
                   deleteAnimation(step.id)
                   const rest = anims.filter((a) => a.id !== step.id)
                   setStep(rest.length ? { kind: 'code', id: rest[0].id } : { kind: 'name' })

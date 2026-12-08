@@ -57,12 +57,22 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const add = () => {
+  const add = (copyOf: number | null = null) => {
     setProject({ dancers: dancer + 1 })
     if (link !== 'wifi') setLink({ link: 'wifi' })
-    const zs = zonesForDancer(zones, perDancer, dancer)
-    addLog('ACTION', `Dancer ${dancer + 1} added: ${zs.length} segments, ${zs.reduce((n, z) => n + z.leds, 0)} LEDs`)
+    // Read the store now: a Duplicate sets the counts and pins just before this.
+    const now = useCostumeStore.getState()
+    const zs = zonesForDancer(now.zones, now.perDancer, dancer)
+    addLog('ACTION', `Dancer ${dancer + 1} added${copyOf !== null ? ` as a copy of Dancer ${copyOf + 1}` : ''}: ${zs.length} segments, ${zs.reduce((n, z) => n + z.leds, 0)} LEDs`)
     setStep('firmware')
+  }
+
+  // Same suit wired the same way: copy a dancer's counts and pins and add straight away.
+  const [copiedFrom, setCopiedFrom] = useState<number | null>(null)
+  const duplicate = (src: number) => {
+    copyFrom(src)
+    setCopiedFrom(src)
+    add(src)
   }
 
   const zs = zonesForDancer(zones, perDancer, dancer)
@@ -81,6 +91,21 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
 
         {step === 'costume' ? (
           <>
+            {dancers > 0 && (
+              <div className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] p-3">
+                <p className="text-emerald-100/90 text-[11px] mb-2">
+                  <b>Same suit, wired to the same pins?</b> Duplicate a dancer: Dancer {dancer + 1} gets exactly their LED counts and pins, and you go straight to flashing.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from({ length: dancers }, (_, d) => (
+                    <button key={d} onClick={() => duplicate(d)} className="rounded-md border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-[11px] text-emerald-100 hover:bg-emerald-500/30">
+                      ⧉ Duplicate Dancer {d + 1} as Dancer {dancer + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-white/40 text-[10px] font-mono mb-1">OR SET UP THIS SUIT&apos;S OWN COUNTS AND PINS</p>
             <p className="text-white/50 text-[11px] mb-3">
               Count the LEDs on each strip of the new suit and pick the GPIO pin each data wire goes to. The suit gets the same segments as the others
               (the same body positions and show); only its LED counts and pins are its own.
@@ -99,7 +124,7 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
               <span className="text-white/50 text-[11px] font-mono">Dancer {dancer + 1}: {zs.length} segments · {leds} LEDs</span>
               <div className="flex gap-2">
                 <button onClick={cancel} className="rounded-md border border-white/10 px-3 py-2 text-xs text-white/60 hover:bg-white/10">Cancel</button>
-                <button onClick={add} className="rounded-md border border-purple-500/60 bg-purple-500/30 px-4 py-2 text-xs text-purple-100 hover:bg-purple-500/40">
+                <button onClick={() => add()} className="rounded-md border border-purple-500/60 bg-purple-500/30 px-4 py-2 text-xs text-purple-100 hover:bg-purple-500/40">
                   Add Dancer {dancer + 1} →
                 </button>
               </div>
@@ -107,6 +132,9 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
+            {copiedFrom !== null && (
+              <p className="text-emerald-300/90 text-[11px] font-mono mb-2">✓ Dancer {dancer + 1} added as a copy of Dancer {copiedFrom + 1}: same {zs.length} segments, {leds} LEDs and pins.</p>
+            )}
             <p className="text-white/50 text-[11px] mb-3">
               Dancer {dancer + 1} is in the show. Now put the firmware on their suit: type the show Wi-Fi (hotspot or router) name and password,
               plug the suit&apos;s ESP32 into this computer by USB, and flash. The firmware has the show, these LED counts and pins, and the Wi-Fi built in.

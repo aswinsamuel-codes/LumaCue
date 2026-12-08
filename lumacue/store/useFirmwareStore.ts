@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { withoutDancer } from '@/lib/show/dancers'
 
 /**
  * Remembers which show each dancer's costume firmware was built from, so Show
@@ -36,6 +37,8 @@ interface FirmwareState {
   byDancer: Record<number, FirmwareRecord>
   recordDownload: (dancer: number, rec: FirmwareRecord) => void
   forget: () => void
+  /** A dancer left the show: drop their record, later dancers' move down one. */
+  removeDancer: (dancer: number) => void
 }
 
 export const useFirmwareStore = create<FirmwareState>((set, get) => ({
@@ -45,8 +48,18 @@ export const useFirmwareStore = create<FirmwareState>((set, get) => ({
     set({ byDancer })
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(byDancer)) } catch { /* storage blocked */ }
   },
+  removeDancer: (dancer) => {
+    const byDancer = withoutDancer(get().byDancer, dancer)
+    set({ byDancer })
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(byDancer)) } catch { /* storage blocked */ }
+  },
   forget: () => {
     set({ byDancer: {} })
     try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* storage blocked */ }
   },
 }))
+
+/** Load the firmware records saved in this browser again (after a different person signs in). */
+export function reloadFirmwareFromStorage() {
+  useFirmwareStore.setState({ byDancer: load() })
+}
