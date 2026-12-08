@@ -8,7 +8,7 @@
   "license": "MIT",
   "main": "desktop/main.cjs",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "desktop": "npm run build:standalone && electron desktop/main.cjs",

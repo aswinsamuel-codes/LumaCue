@@ -6,6 +6,8 @@ import type { CostumeLayout, Pt } from '@/lib/show/body'
 import { bandLevel, canvasCoord, isCanvasEffect, toCanvas } from '@/lib/show/canvas'
 import { ALL_DANCERS, darkZonesAt } from '@/lib/show/model'
 import type { Clip, ShowProject } from '@/lib/show/model'
+import { compileAnimation } from '@/lib/show/animation'
+import type { AnimInput } from '@/lib/show/animation'
 
 type RGB = [number, number, number]
 
@@ -122,12 +124,37 @@ export function activeClips(project: ShowProject, dancer: number, t: number): Cl
 }
 
 const px = new Float32Array(4)
+const cur = new Float32Array(3)
+const animIn: AnimInput = { i: 0, n: 0, seg: 0, t: 0, dur: 0, x: 0, y: 0, speed: 0, c1: [0, 0, 0], c2: [0, 0, 0] }
+
+/** A custom-animation clip: its code sets every LED, starting from the colour already there. */
+function renderCustom(project: ShowProject, clip: Clip, layout: CostumeLayout, tl: number, frame: Float32Array, dancer = 0) {
+  const anim = project.animations?.find((a) => a.id === clip.anim)
+  const fn = anim ? compileAnimation(anim.code) : null
+  if (!fn) return
+  animIn.t = Math.floor(tl); animIn.dur = clip.durationMs; animIn.speed = clip.speed
+  animIn.dancer = dancer; animIn.dancers = Math.max(1, project.dancers)
+  animIn.c1 = hexToRgb(clip.color); animIn.c2 = hexToRgb(clip.color2)
+  layout.zones.forEach((zone, seg) => {
+    if (clip.zones.length && !clip.zones.includes(zone.id)) return
+    animIn.seg = seg; animIn.n = zone.count
+    for (let i = 0; i < zone.count; i++) {
+      const [x, y] = zone.points[i] ? toCanvas(zone.points[i]) : [128, 128]
+      animIn.i = i; animIn.x = x; animIn.y = y
+      const o = (zone.start + i) * 3
+      cur[0] = frame[o]; cur[1] = frame[o + 1]; cur[2] = frame[o + 2]
+      fn(animIn, cur)
+      frame[o] = cur[0]; frame[o + 1] = cur[1]; frame[o + 2] = cur[2]
+    }
+  })
+}
 
 /** Fills `frame` (layout.total × 3, 0–255) with dancer's LED colours at time t. */
 export function renderDancer(project: ShowProject, layout: CostumeLayout, dancer: number, t: number, frame: Float32Array) {
   frame.fill(0)
   for (const clip of activeClips(project, dancer, t)) {
     const tl = t - clip.startMs
+    if (clip.effect === 'custom') { renderCustom(project, clip, layout, tl, frame, dancer); continue }
     for (const zone of layout.zones) {
       if (clip.zones.length && !clip.zones.includes(zone.id)) continue
       for (let i = 0; i < zone.count; i++) {

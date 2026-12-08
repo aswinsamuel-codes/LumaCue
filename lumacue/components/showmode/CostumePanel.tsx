@@ -1,0 +1,57 @@
+'use client'
+import { useCostumeStore } from '@/store/useCostumeStore'
+import { useShowStore } from '@/store/useShowStore'
+import { zonesForDancer } from '@/lib/show/model'
+import { checkPins, segmentPins } from '@/lib/show/esp32-pins'
+import type { FirmwareState } from '@/lib/show/use-firmware-status'
+
+/**
+ * Show Mode without the simulation: one card per real costume. What it is set up
+ * with (segments, LEDs, pins), whether its firmware matches the show, and, on the
+ * Wi-Fi link, whether it is online. Click a card to set its LED counts and pins.
+ */
+export default function CostumePanel({ firmware, onSetup }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void }) {
+  const dancers = useShowStore((s) => s.project.dancers)
+  const { zones, perDancer, baseKind, costumes } = useCostumeStore()
+
+  return (
+    <div className="grid gap-2 p-3 content-start overflow-y-auto h-full" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+      {Array.from({ length: dancers }, (_, d) => {
+        const zs = zonesForDancer(zones, perDancer, d)
+        const leds = zs.reduce((n, z) => n + z.leds, 0)
+        const pins = new Set(segmentPins(zs.map((z) => z.pin), zs.length)).size
+        const pinErrors = checkPins(zs).filter((x) => x.level === 'error').length
+        const own = Object.keys(perDancer[d] ?? {}).length
+        const fw = firmware.find((f) => f.dancer === d)?.state ?? 'never'
+        const c = costumes.find((x) => x.dancer === d + 1)
+        return (
+          <button
+            key={d}
+            onClick={() => onSetup(d)}
+            className="text-left rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] hover:border-purple-500/40 p-3 transition-all"
+            title={`Set Dancer ${d + 1}'s LED counts and GPIO pins`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-white text-sm font-semibold">Dancer {d + 1}</span>
+              {baseKind === 'wifi' && (
+                <span className={`text-[10px] font-mono ${c?.online ? (c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
+                  {c?.online ? `● ${c.state} · ${c.rssi} dBm` : '○ not online'}
+                </span>
+              )}
+            </div>
+            <p className="text-white/70 text-[11px] font-mono">{zs.length} segments · {leds} LEDs · {pins} pin{pins === 1 ? '' : 's'}</p>
+            <p className={`text-[10px] font-mono mt-0.5 ${own ? 'text-purple-300/80' : 'text-white/30'}`}>
+              {own ? `own counts/pins on ${own} segment${own === 1 ? '' : 's'}` : 'same as all dancers'}
+            </p>
+            {pinErrors > 0 && <p className="text-red-400/90 text-[10px] font-mono mt-0.5">✕ wiring can&apos;t be built: check pins</p>}
+            <p className={`text-[10px] font-mono mt-1 ${fw === 'ok' ? 'text-green-300/80' : fw === 'stale' ? 'text-yellow-300' : 'text-white/30'}`}>
+              firmware: {fw === 'ok' ? 'matches this show ✓' : fw === 'stale' ? 'out of date: download again' : 'not downloaded yet'}
+            </p>
+            {baseKind === 'wifi' && c && <p className="text-white/25 text-[10px] font-mono mt-0.5">{c.ip}</p>}
+            <p className="text-purple-300/60 text-[10px] font-mono mt-2">⚙ LEDs &amp; pins →</p>
+          </button>
+        )
+      })}
+    </div>
+  )
+}

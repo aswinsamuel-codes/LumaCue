@@ -93,7 +93,7 @@ Base commands:
 
 | Type | Does |
 |---|---|
-| `a` or `ARM` | Arms costumes for show 1. The costume's zone A blinks yellow for 0.6 s and logs `ARMED` |
+| `a` or `ARM` | Arms costumes for show 1. Every zone of the costume blinks amber 3 times (1.2 s) and logs `ARMED` |
 | `s` or `START` | Starts the show. START is sent 3 times, 20 ms apart |
 | `b` or `BLACKOUT` | All off, show stopped |
 | `n` or `BEACONS` | Turns time beacons on/off (drift test) |

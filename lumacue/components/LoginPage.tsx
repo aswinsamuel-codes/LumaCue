@@ -8,7 +8,7 @@ import {
   type StoredPasscode,
 } from '@/lib/auth/passcode'
 
-type Mode = 'loading' | 'setup' | 'unlock'
+type Mode = 'loading' | 'setup' | 'unlock' | 'change'
 
 export default function LoginPage() {
   const { setAuthenticated, addLog } = useDashboardStore()
@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [stored, setStored] = useState<StoredPasscode | null>(null)
   const [code, setCode] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [current, setCurrent] = useState('')   // 'change': the code in use now
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [lockMs, setLockMs] = useState(0)
@@ -59,6 +60,24 @@ export default function LoginPage() {
     }
     if (!stored) return
     if (limiter.remainingMs() > 0) return
+    if (mode === 'change') {
+      const problem = validateNewPasscode(code, confirm)
+      if (problem) return fail(problem)
+      setBusy(true)
+      if (!(await verifyPasscode(current, stored))) {
+        setBusy(false)
+        limiter.fail()
+        setCurrent('')
+        const wait = limiter.remainingMs()
+        setLockMs(wait)
+        return fail(wait > 0 ? 'Too many wrong codes' : 'The current code is wrong')
+      }
+      limiter.succeed()
+      savePasscode(window.localStorage, await createPasscode(code))
+      addLog('INFO', 'Access code changed')
+      setAuthenticated(true)
+      return
+    }
     setBusy(true)
     const ok = await verifyPasscode(code, stored)
     setBusy(false)
@@ -118,15 +137,24 @@ export default function LoginPage() {
                   First start: choose an access code for this show laptop. Only a salted hash is saved on this computer.
                 </p>
               )}
+              {mode === 'change' && (<>
+                <p className="text-white/60 text-sm">
+                  Change the access code for this browser. Type the code that works here now, then the new one twice.
+                </p>
+                <label className="block text-white/50 text-xs font-mono tracking-wider" htmlFor="lc-current">CURRENT ACCESS CODE</label>
+                <input id="lc-current" type="password" value={current} onChange={(e) => setCurrent(e.target.value)}
+                  autoComplete="current-password" maxLength={128} placeholder="The code that works now" disabled={locked || busy} autoFocus
+                  className="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-purple-500/50 transition-all disabled:opacity-50" />
+              </>)}
               <label className="block text-white/50 text-xs font-mono tracking-wider" htmlFor="lc-code">
-                {mode === 'setup' ? 'NEW ACCESS CODE' : 'ACCESS CODE'}
+                {mode === 'unlock' ? 'ACCESS CODE' : 'NEW ACCESS CODE'}
               </label>
               <input id="lc-code" type="password" value={code} onChange={(e) => setCode(e.target.value)}
-                autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} maxLength={128}
-                placeholder={mode === 'setup' ? 'At least 6 characters' : 'Enter access code'}
-                disabled={locked || busy} autoFocus
+                autoComplete={mode === 'unlock' ? 'current-password' : 'new-password'} maxLength={128}
+                placeholder={mode === 'unlock' ? 'Enter access code' : 'At least 6 characters'}
+                disabled={locked || busy} autoFocus={mode !== 'change'}
                 className={`w-full bg-black/40 border ${error ? 'border-red-500/50' : 'border-white/10'} rounded-lg px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-purple-500/50 transition-all disabled:opacity-50`} />
-              {mode === 'setup' && (
+              {(mode === 'setup' || mode === 'change') && (
                 <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
                   autoComplete="new-password" maxLength={128} placeholder="Type it again" aria-label="Confirm access code"
                   className="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-purple-500/50 transition-all" />
@@ -140,8 +168,20 @@ export default function LoginPage() {
 
             <button type="submit" disabled={locked || busy}
               className="w-full py-3 rounded-lg bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500 text-white font-semibold text-sm tracking-wider hover:opacity-90 transition-all active:scale-95 disabled:opacity-40 disabled:active:scale-100">
-              {busy ? 'CHECKING…' : mode === 'setup' ? 'CREATE ACCESS CODE' : 'UNLOCK'}
+              {busy ? 'CHECKING…' : mode === 'setup' ? 'CREATE ACCESS CODE' : mode === 'change' ? 'CHANGE CODE AND UNLOCK' : 'UNLOCK'}
             </button>
+            {(mode === 'unlock' || mode === 'change') && (
+              <div className="text-center space-y-1">
+                <button type="button"
+                  onClick={() => { setMode(mode === 'unlock' ? 'change' : 'unlock'); setCode(''); setConfirm(''); setCurrent(''); setError(null) }}
+                  className="text-white/40 hover:text-white text-xs font-mono underline">
+                  {mode === 'unlock' ? 'Change access code' : '← Back to unlock'}
+                </button>
+                <p className="text-white/25 text-[11px]">
+                  The code is saved in this browser only. Chrome, Safari and the desktop app each keep their own code.
+                </p>
+              </div>
+            )}
           </motion.form>
         )}
 

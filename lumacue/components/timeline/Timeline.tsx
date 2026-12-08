@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef } from 'react'
-import { ALL_DANCERS, EFFECT_BY_ID, formatShowTime, trackLabel } from '@/lib/show/model'
+import { ALL_DANCERS, EFFECT_BY_ID, clipLabel, formatShowTime, trackLabel } from '@/lib/show/model'
 import type { Clip } from '@/lib/show/model'
 import type { AudioAnalysis } from '@/lib/show/analyze'
 import { useShowStore } from '@/store/useShowStore'
@@ -35,6 +35,8 @@ interface Props {
   peaksMs: number
   audioName: string | null
   onSeek: (ms: number) => void
+  /** Open a dancer's costume setup (their LED counts and pins). */
+  onDancerSetup?: (dancer: number) => void
 }
 
 function tickStep(pxPerSec: number) {
@@ -45,6 +47,7 @@ function tickStep(pxPerSec: number) {
 function clipBackground(c: Clip) {
   if (c.effect === 'rainbow') return 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'
   if (c.effect === 'blackout') return 'repeating-linear-gradient(45deg,#1a1a1a 0 6px,#262626 6px 12px)'
+  if (c.effect === 'custom') return `repeating-linear-gradient(135deg,${c.color} 0 6px,${c.color2} 6px 12px)`
   if (c.effect === 'fade') return `linear-gradient(90deg,${c.color},${c.color2})`
   if (c.effect === 'strobe') return `repeating-linear-gradient(90deg,${c.color} 0 5px,#111 5px 10px)`
   if (c.effect === 'wipe') return `linear-gradient(90deg,#111,${c.color})`
@@ -68,7 +71,7 @@ function waveformPath(peaks: Float32Array, points: number) {
   return { d: `M0,50 L${top.join(' L')} L${bottom.join(' L')} Z`, n }
 }
 
-export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek }: Props) {
+export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek, onDancerSetup }: Props) {
   const { project, selectedClipId, selectedTrack, selectClip, selectTrack, addClip, updateClip, checkpoint } = useShowStore()
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; mode: 'move' | 'l' | 'r'; x: number; y: number; startMs: number; durationMs: number; trackIdx: number; moved: boolean } | null>(null)
@@ -205,13 +208,27 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
           const selected = track === selectedTrack
           return (
             <div key={track} className={`flex border-b border-white/5 ${track === ALL_DANCERS ? 'bg-purple-500/[0.04]' : ''}`} style={{ height: ROW_H }}>
-              <button
-                onClick={() => { selectTrack(track); selectClip(null) }}
-                className={`sticky left-0 z-10 shrink-0 text-left px-2 text-[11px] font-mono border-r border-white/10 truncate ${selected ? 'bg-purple-500/20 text-purple-200' : 'bg-[#0d0d10] text-white/50 hover:text-white/80'}`}
+              <div
+                className={`sticky left-0 z-10 shrink-0 flex items-stretch border-r border-white/10 ${selected ? 'bg-purple-500/20 text-purple-200' : 'bg-[#0d0d10] text-white/50'}`}
                 style={{ width: HEADER_W }}
               >
-                {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track)}
-              </button>
+                <button
+                  onClick={() => { selectTrack(track); selectClip(null) }}
+                  className="flex-1 min-w-0 text-left px-2 text-[11px] font-mono truncate hover:text-white/80"
+                >
+                  {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track)}
+                </button>
+                {track !== ALL_DANCERS && onDancerSetup && (
+                  <button
+                    onClick={() => { selectTrack(track); onDancerSetup(track) }}
+                    className="px-1.5 text-[11px] text-white/30 hover:text-purple-200"
+                    title={`${trackLabel(track)}'s costume: LED count and GPIO pin of each segment`}
+                    aria-label={`${trackLabel(track)} costume setup`}
+                  >
+                    ⚙
+                  </button>
+                )}
+              </div>
               <div
                 className="relative"
                 style={{ width: contentW }}
@@ -229,10 +246,10 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
                     onDoubleClick={(e) => e.stopPropagation()}
                     className={`absolute top-1 bottom-1 rounded-md overflow-hidden cursor-grab active:cursor-grabbing ${c.id === selectedClipId ? 'ring-2 ring-white z-10' : 'ring-1 ring-black/60'}`}
                     style={{ left: c.startMs * pps, width: Math.max(4, c.durationMs * pps), background: clipBackground(c) }}
-                    title={`${EFFECT_BY_ID[c.effect].label} · ${(c.durationMs / 1000).toFixed(1)} s`}
+                    title={`${clipLabel(c, project)} · ${(c.durationMs / 1000).toFixed(1)} s`}
                   >
                     <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-white whitespace-nowrap [text-shadow:0_0_3px_#000,0_0_2px_#000] pointer-events-none">
-                      {EFFECT_BY_ID[c.effect].short} {(c.durationMs / 1000).toFixed(1)}s
+                      {c.effect === 'custom' ? clipLabel(c, project) : EFFECT_BY_ID[c.effect].short} {(c.durationMs / 1000).toFixed(1)}s
                     </span>
                     <div data-handle="l" className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/50" />
                     <div data-handle="r" className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/50" />

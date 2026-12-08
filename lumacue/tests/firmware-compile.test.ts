@@ -102,4 +102,47 @@ describe.skipIf(!cli || !hasEsp32 || !hasFastLed)('ESP32 firmware compiles', () 
       rmSync(dir, { recursive: true, force: true })
     }
   }, 600000)
+
+  it('LED suit over the Wi-Fi router: 11 segments, each on its own GPIO pin, with a 3-minute auto-cued show', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { COSTUME_TEMPLATES } = await import('@/lib/show/templates')
+    const esp = path.resolve(__dirname, '..', '..', 'firmware', 'esp32')
+    const t = {
+      baseIno: readFileSync(path.join(esp, 'base', 'base.ino'), 'utf8'),
+      baseProtocol: readFileSync(path.join(esp, 'base', 'lumacue_protocol.h'), 'utf8'),
+      costumeIno: readFileSync(path.join(esp, 'costume', 'costume.ino'), 'utf8'),
+      costumeProtocol: readFileSync(path.join(esp, 'costume', 'lumacue_protocol.h'), 'utf8'),
+    }
+    // The costume as measured (pant legs 106 / 105 LEDs), typed into Costume Setup.
+    const suit = COSTUME_TEMPLATES.find((x) => x.id === 'led-suit')!.zones
+      .map((z) => ({ ...z, leds: z.placement === 'leg-l' ? 106 : z.placement === 'leg-r' ? 105 : z.leds }))
+    const SR = 22050
+    const a = analyzeAudio(fakeAudioBuffer(clickTrack(128, 180, SR), SR))
+    const show = project(generateCues(a, 5, 180000, { style: 'energetic', palette: 'neon', stagger: true, accents: true }), { dancers: 5, lengthMs: 180000 })
+    // Plus every example custom animation, and one with a loop and whole numbers, played on Dancer 2 (one clip longer than a cue can hold).
+    const { EXAMPLES } = await import('@/lib/show/animation')
+    show.animations = [...EXAMPLES, { name: 'Loop', code: 'int lit = 0;\nfor (int k = 0; k < 4; k++) { if (fmod(i, 4) == k) lit = k; }\nr = lit * 60; g = 0; b = clamp(t / 10, 0, 255);' }]
+      .map((e, k) => ({ id: `a${k}`, name: e.name, code: e.code }))
+    show.animations.forEach((anim, k) => show.clips.push({ id: `c${k}`, track: 1, startMs: 1000 + k * 3000, durationMs: k === 0 ? 70000 : 2000, effect: 'custom', anim: anim.id, color: '#FF0055', color2: '#00E5FF', zones: [], speed: 50 }))
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'lumacue-esp32-suit-'))
+    const files = buildFirmware(t, show, suit.map((z) => z.id), 1, 'strip', new Date(), {
+      zoneLeds: suit.map((z) => z.leds), brightnessPct: 40, shapes: suit, pins: suit.map((z) => z.pin), names: suit.map((z) => z.name),
+      link: { mode: 'wifi', ssid: 'LumaCue Show', password: 'stage2026' },
+    }, 'esp32')
+    expect(files.some((f) => f.path.startsWith('base/'))).toBe(false)
+    expect(files[0].text).toContain('#define LINK_MODE LINK_WIFI')
+    expect(files[0].text).toContain('const uint8_t NUM_ANIMS = 6;')
+    for (const f of files.filter((f) => f.path.startsWith('costume/'))) {
+      mkdirSync(path.dirname(path.join(dir, f.path)), { recursive: true })
+      writeFileSync(path.join(dir, f.path), f.text)
+    }
+    const env = { ...process.env, ARDUINO_DIRECTORIES_DATA: espData }
+    try {
+      const log = execFileSync(cli!, ['compile', '-b', 'esp32:esp32:esp32', '--libraries', libs, '--build-path', path.join(dir, 'build'), path.join(dir, 'costume')], { encoding: 'utf8', env })
+      console.log(`esp32 LED suit costume: ${/Sketch uses.*/.exec(log)?.[0]}`)
+      expect(log).toMatch(/Sketch uses \d+ bytes/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 600000)
 })

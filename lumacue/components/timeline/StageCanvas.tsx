@@ -1,12 +1,18 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { drawSilhouette } from '@/lib/show/body'
+import { buildLayout, drawSilhouette } from '@/lib/show/body'
 import type { CostumeLayout } from '@/lib/show/body'
 import { frameMilliamps, renderDancer } from '@/lib/show/render'
+import { zonesForDancer } from '@/lib/show/model'
 import type { ShowProject } from '@/lib/show/model'
 import { benchPixelCount, benchPositions, benchVisibleColor, benchZoneLeds, compileBenchCues, renderBench } from '@/lib/show/bench'
 import { useCostumeStore } from '@/store/useCostumeStore'
-import type { BenchCue, BenchOutput } from '@/lib/show/bench'
+import type { BenchCue, BenchOutput, Board } from '@/lib/show/bench'
+
+/** Which firmware the Costume view shows: the Nano bench (5 mm LEDs or a strip) or the ESP32 suit (every segment, exact LED counts). */
+export type CostumeView = BenchOutput | 'esp32'
+const viewOutput = (v: CostumeView): BenchOutput => (v === 'esp32' ? 'strip' : v)
+const viewBoard = (v: CostumeView): Board => (v === 'esp32' ? 'esp32' : 'nano')
 
 const CURRENT_LIMIT_MA = 1000
 
@@ -20,7 +26,7 @@ interface Props {
   xray: boolean
   dark?: boolean                         // show every LED off (blackout / not started)
   /** Show what the bench costume firmware will light instead of the editor preview. */
-  bench?: BenchOutput | null
+  bench?: CostumeView | null
   onPickDancer?: (dancer: number) => void
 }
 
@@ -35,14 +41,14 @@ function grid(n: number, view: 'all' | 'single') {
  * zones are the firmware's zones A–C (a strip with the same zone sizes, or
  * one 5 mm LED per zone).
  */
-function renderBenchFrame(cues: BenchCue[], output: BenchOutput, layout: CostumeLayout, zoneLeds: number[], pos: Uint8Array, t: number, px: Uint8Array, f: Float32Array) {
-  renderBench(cues, t, output, px, zoneLeds, pos)
+function renderBenchFrame(cues: BenchCue[], output: BenchOutput, layout: CostumeLayout, zoneLeds: number[], pos: Uint8Array, t: number, px: Uint8Array, f: Float32Array, board: Board = 'nano') {
+  renderBench(cues, t, output, px, zoneLeds, pos, board)
   f.fill(0)
-  const sizes = benchZoneLeds(zoneLeds)
-  layout.zones.slice(0, 3).forEach((z, zi) => {
+  const sizes = benchZoneLeds(zoneLeds, board)
+  layout.zones.slice(0, sizes.length).forEach((z, zi) => {
     const first = sizes.slice(0, zi).reduce((a, b) => a + b, 0)
     for (let i = 0; i < z.count; i++) {
-      // Sizes match unless the strip had to be scaled down to fit 250 LEDs.
+      // Sizes match unless the strip had to be scaled down to fit (250 LEDs on the Nano, 1,500 on the ESP32).
       const p = output === 'strip' ? first + Math.min(sizes[zi] - 1, Math.floor((i * sizes[zi]) / z.count)) : zi
       if (output === 'strip' && sizes[zi] === 0) continue
       const [r, g, b] = benchVisibleColor(px[p * 3], px[p * 3 + 1], px[p * 3 + 2], output)
@@ -57,16 +63,30 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
   const frame = useRef(new Float32Array(0))
   const [size, setSize] = useState({ w: 0, h: 0 })
   const zoneIds = useMemo(() => layout.zones.map((z) => z.id), [layout])
-  const zoneLeds = useMemo(() => layout.zones.map((z) => z.count), [layout])
+  // Each dancer's costume as set up (their own LED counts where they differ from the shared setup).
+  const costumeZones = useCostumeStore((s) => s.zones)
+  const perDancer = useCostumeStore((s) => s.perDancer)
+  const dancerZones = useMemo(() => Array.from({ length: project.dancers }, (_, d) => zonesForDancer(costumeZones, perDancer, d)), [project.dancers, costumeZones, perDancer])
+  const layouts = useMemo(
+    () => dancerZones.map((zs) => (zs === costumeZones && costumeZones.length === layout.zones.length ? layout : buildLayout(zs))),
+    [dancerZones, costumeZones, layout],
+  )
+  const zoneLeds = useMemo(() => layouts.map((l) => l.zones.map((z) => z.count)), [layouts])
   // Compile once per show edit, not per frame.
   const benchCues = useMemo(
-    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, zoneIds, d, bench).cues) : null),
+    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, zoneIds, d, viewOutput(bench), viewBoard(bench)).cues) : null),
     [bench, project, zoneIds],
   )
-  const benchPx = useMemo(() => new Uint8Array(benchPixelCount(bench ?? 'strip', zoneLeds) * 3), [bench, zoneLeds])
+  const benchPx = useMemo(
+    () => new Uint8Array(Math.max(0, ...zoneLeds.map((zl) => benchPixelCount(viewOutput(bench ?? 'strip'), zl, viewBoard(bench ?? 'strip')))) * 3),
+    [bench, zoneLeds],
+  )
   // LED positions on the body, as written into the firmware (PIX_POS) for the canvas effects.
-  const costumeZones = useCostumeStore((s) => s.zones)
-  const benchPos = useMemo(() => benchPositions(bench ?? 'strip', costumeZones), [bench, costumeZones])
+  const benchPos = useMemo(() => dancerZones.map((zs) => benchPositions(viewOutput(bench ?? 'strip'), zs, viewBoard(bench ?? 'strip'))), [bench, dancerZones])
+  const ledRange = useMemo(() => {
+    const t = layouts.map((l) => l.total)
+    return t.length ? [Math.min(...t), Math.max(...t)] : [layout.total, layout.total]
+  }, [layouts, layout])
 
   useEffect(() => {
     const el = canvas.current?.parentElement
@@ -93,7 +113,8 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, size.w, size.h)
 
-    if (frame.current.length !== layout.total * 3) frame.current = new Float32Array(layout.total * 3)
+    const maxTotal = Math.max(layout.total, ...layouts.map((l) => l.total))
+    if (frame.current.length < maxTotal * 3) frame.current = new Float32Array(maxTotal * 3)
     const f = frame.current
     const dancers = view === 'single' ? [Math.min(focusDancer, project.dancers - 1)] : Array.from({ length: project.dancers }, (_, i) => i)
     const { cols, rows } = grid(dancers.length, view)
@@ -103,10 +124,12 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     let peak = 0
 
     dancers.forEach((d, k) => {
-      if (dark) f.fill(0)
-      else if (bench && benchCues) renderBenchFrame(benchCues[d], bench, layout, zoneLeds, benchPos, timeMs, benchPx, f)
-      else renderDancer(project, layout, d, timeMs, f)
-      const mA = frameMilliamps(f, brightness)
+      const L = layouts[d] ?? layout
+      f.fill(0)
+      if (dark) { /* all off */ }
+      else if (bench && benchCues) renderBenchFrame(benchCues[d], viewOutput(bench), L, zoneLeds[d] ?? [], benchPos[d], timeMs, benchPx, f, viewBoard(bench))
+      else renderDancer(project, L, d, timeMs, f)
+      const mA = frameMilliamps(f.subarray(0, L.total * 3), brightness)
       peak = Math.max(peak, mA)
 
       const cx = (k % cols) * cellW + cellW / 2
@@ -119,7 +142,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
 
       // Dark LEDs first, then lit ones added on top so overlaps glow.
       ctx.globalCompositeOperation = 'source-over'
-      for (const z of layout.zones) {
+      for (const z of L.zones) {
         for (let i = 0; i < z.count; i++) {
           const o = (z.start + i) * 3
           if (f[o] + f[o + 1] + f[o + 2] > 12) continue
@@ -131,7 +154,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
         }
       }
       ctx.globalCompositeOperation = 'lighter'
-      for (const z of layout.zones) {
+      for (const z of L.zones) {
         for (let i = 0; i < z.count; i++) {
           const o = (z.start + i) * 3
           const r = f[o], g = f[o + 1], b = f[o + 2]
@@ -163,18 +186,24 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
       ctx.fillStyle = d === focusDancer && view === 'all' ? '#d8b4fe' : 'rgba(255,255,255,0.45)'
       ctx.fillText(`Dancer ${d + 1}`, cx, top + 205 * s + 10)
       ctx.fillStyle = mA > CURRENT_LIMIT_MA ? '#f87171' : 'rgba(255,255,255,0.25)'
-      ctx.fillText(`${Math.round(mA)} mA`, cx, top + 205 * s + 21)
+      ctx.fillText(ledRange[0] !== ledRange[1] ? `${L.total} LEDs · ${Math.round(mA)} mA` : `${Math.round(mA)} mA`, cx, top + 205 * s + 21)
     })
 
     ctx.textAlign = 'left'
     ctx.font = '10px ui-monospace, monospace'
     ctx.fillStyle = peak > CURRENT_LIMIT_MA ? '#f87171' : 'rgba(255,255,255,0.35)'
-    ctx.fillText(`${layout.total} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, 16)
+    ctx.fillText(`${ledRange[0] === ledRange[1] ? ledRange[0] : `${ledRange[0]}–${ledRange[1]}`} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, 16)
     if (bench) {
+      // Counts of the dancer in focus (they can differ per dancer).
+      const fd = Math.max(0, Math.min(focusDancer, project.dancers - 1))
+      const zl = zoneLeds[fd] ?? []
+      const who = ledRange[0] !== ledRange[1] ? `Dancer ${fd + 1}: ` : ''
       ctx.fillStyle = '#fde68a'
-      ctx.fillText(`COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zoneLeds).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
+      ctx.fillText(bench === 'esp32'
+        ? `COSTUME VIEW · what the ESP32 firmware lights: ${who}${benchZoneLeds(zl, 'esp32').length} segments, ${benchZoneLeds(zl, 'esp32').reduce((a, b) => a + b, 0)} LEDs (${benchZoneLeds(zl, 'esp32').join('/')})`
+        : `COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zl).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
     }
-  }, [project, layout, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos])
+  }, [project, layout, layouts, ledRange, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (view === 'single' || !onPickDancer) return

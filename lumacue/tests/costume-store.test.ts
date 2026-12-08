@@ -133,3 +133,20 @@ describe('drift measurement with music sync off (bench test T12)', () => {
     s.setMusicSync(true)
   })
 })
+
+describe('gloves', () => {
+  it('adds both gloves at the end, each on its own pin, and they reach the firmware pin list', async () => {
+    const { COSTUME_TEMPLATES } = await import('@/lib/show/templates')
+    const { segmentPins } = await import('@/lib/show/esp32-pins')
+    const suit = COSTUME_TEMPLATES.find((t) => t.id === 'led-suit-belt')!
+    useCostumeStore.getState().setZones(suit.zones.map((z) => ({ ...z })))
+    useCostumeStore.getState().addGloves({ leds: 14, pin: 4 }, { leds: 13, pin: 5 })
+    const zones = useCostumeStore.getState().zones
+    expect(zones).toHaveLength(10)
+    expect(zones.slice(-2).map((z) => [z.name, z.leds, z.pin, z.placement])).toEqual([
+      ['Glove left', 14, 4, 'glove-l'],
+      ['Glove right', 13, 5, 'glove-r'],
+    ])
+    expect(segmentPins(zones.map((z) => z.pin), zones.length).slice(-2)).toEqual([4, 5])
+  })
+})

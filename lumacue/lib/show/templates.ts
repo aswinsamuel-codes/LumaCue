@@ -10,7 +10,7 @@ export interface CostumeTemplate {
   id: string
   label: string
   hint: string
-  zones: { id: string; name: string; leds: number; placement: Placement }[]
+  zones: { id: string; name: string; leds: number; placement: Placement; pin?: number }[]
 }
 
 export const COSTUME_TEMPLATES: CostumeTemplate[] = [
@@ -51,6 +51,39 @@ export const COSTUME_TEMPLATES: CostumeTemplate[] = [
       { id: 'd', name: 'Legs', leds: 50, placement: 'legs' },
       { id: 'e', name: 'Hood', leds: 24, placement: 'head' },
       { id: 'f', name: 'Belt', leds: 16, placement: 'belt' },
+    ],
+  },
+  {
+    id: 'led-suit',
+    label: 'LED suit (segments)',
+    hint: 'ESP32 suit with a strip per segment, each on its own GPIO pin: hat, both halves of the body, each arm, glove, leg and shoe. Set each LED count after measuring the strips',
+    zones: [
+      { id: 'a', name: 'Hat', leds: 20, placement: 'hat', pin: 23 },
+      { id: 'b', name: 'Body left', leds: 30, placement: 'body-l', pin: 27 },
+      { id: 'c', name: 'Body right', leds: 30, placement: 'body-r', pin: 14 },
+      { id: 'd', name: 'Arm left', leds: 35, placement: 'arm-l', pin: 32 },
+      { id: 'e', name: 'Arm right', leds: 35, placement: 'arm-r', pin: 33 },
+      { id: 'f', name: 'Glove left', leds: 12, placement: 'glove-l', pin: 18 },
+      { id: 'g', name: 'Glove right', leds: 12, placement: 'glove-r', pin: 19 },
+      { id: 'h', name: 'Leg left', leds: 50, placement: 'leg-l', pin: 25 },
+      { id: 'i', name: 'Leg right', leds: 50, placement: 'leg-r', pin: 26 },
+      { id: 'j', name: 'Shoe left', leds: 15, placement: 'shoe-l', pin: 21 },
+      { id: 'k', name: 'Shoe right', leds: 15, placement: 'shoe-r', pin: 22 },
+    ],
+  },
+  {
+    id: 'led-suit-belt',
+    label: 'LED suit · no gloves, with belt',
+    hint: 'ESP32 suit, 8 strips each on its own GPIO pin: hat, top left and top right (shirt half and sleeve as one strip), belt, pants and shoes. No gloves yet (add them later on free pins such as GPIO 4 and 5). Set each LED count after measuring the strips',
+    zones: [
+      { id: 'a', name: 'Hat', leds: 20, placement: 'hat', pin: 23 },
+      { id: 'b', name: 'Top left', leds: 65, placement: 'top-l', pin: 27 },
+      { id: 'c', name: 'Top right', leds: 65, placement: 'top-r', pin: 14 },
+      { id: 'd', name: 'Belt', leds: 16, placement: 'belt', pin: 18 },
+      { id: 'e', name: 'Pants left', leds: 50, placement: 'leg-l', pin: 25 },
+      { id: 'f', name: 'Pants right', leds: 50, placement: 'leg-r', pin: 26 },
+      { id: 'g', name: 'Shoe left', leds: 15, placement: 'shoe-l', pin: 21 },
+      { id: 'h', name: 'Shoe right', leds: 15, placement: 'shoe-r', pin: 22 },
     ],
   },
 ]

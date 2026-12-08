@@ -1,5 +1,6 @@
 'use client'
-import { ALL_DANCERS, EFFECTS, EFFECT_BY_ID, trackLabel } from '@/lib/show/model'
+import { ALL_DANCERS, EFFECTS, EFFECT_BY_ID, clipLabel, trackLabel } from '@/lib/show/model'
+import { useAnimationsDialog } from '@/components/timeline/AnimationsDialog'
 import { useShowStore } from '@/store/useShowStore'
 import { useState } from 'react'
 import { SPREAD_ORDERS } from '@/lib/show/spread'
@@ -46,18 +47,51 @@ export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; aud
           </button>
         ))}
       </div>
+      {/* The show's own animations (Animations dialog) */}
+      <div className="flex items-center justify-between">
+        <p className={label}>MY ANIMATIONS</p>
+        <button onClick={() => useAnimationsDialog.getState().show()} className="text-purple-300/80 hover:text-purple-200 text-[10px] font-mono mb-1" title="Name a new animation and write its code">+ NEW</button>
+      </div>
+      <div className="grid grid-cols-2 gap-1 mb-4">
+        {(project.animations ?? []).map((a) => (
+          <button
+            key={a.id}
+            onClick={() => (clip ? change({ effect: 'custom', anim: a.id }) : addClip(selectedTrack, timeMs, 'custom', a.id))}
+            title={clip ? `Change clip to your animation "${a.name}"` : `Add "${a.name}" at the playhead`}
+            className={`py-1.5 px-1.5 rounded-md border text-[11px] truncate transition-all ${
+              clip?.effect === 'custom' && clip.anim === a.id
+                ? 'bg-purple-500/30 border-purple-500/60 text-purple-100'
+                : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            ✎ {a.name}
+          </button>
+        ))}
+        {!project.animations?.length && (
+          <button onClick={() => useAnimationsDialog.getState().show()} className="col-span-2 py-1.5 rounded-md border border-dashed border-white/15 text-white/40 text-[11px] hover:text-white/70">
+            Write your own animation…
+          </button>
+        )}
+      </div>
       {clip && (
-        <button onClick={() => addClip(selectedTrack, timeMs, clip.effect)} className="w-full mb-4 py-1.5 rounded-md bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[11px] hover:bg-blue-500/30">
-          + New {info?.label} clip at playhead
+        <button onClick={() => addClip(selectedTrack, timeMs, clip.effect, clip.anim)} className="w-full mb-4 py-1.5 rounded-md bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[11px] hover:bg-blue-500/30">
+          + New {clipLabel(clip, project)} clip at playhead
         </button>
       )}
 
       {clip && info ? (
         <div className="flex flex-col gap-3">
-          <p className="text-white text-sm font-semibold">{info.label} <span className="text-white/30 text-xs font-normal">· {info.hint}</span></p>
+          {clip.effect === 'custom' ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-white text-sm font-semibold truncate">✎ {clipLabel(clip, project)} <span className="text-white/30 text-xs font-normal">· your animation</span></p>
+              <button onClick={() => useAnimationsDialog.getState().show(clip.anim ?? null)} className="shrink-0 px-2 py-1 rounded-md border border-purple-500/40 bg-purple-500/15 text-purple-200 text-[10px] font-mono hover:bg-purple-500/25">Edit code</button>
+            </div>
+          ) : (
+            <p className="text-white text-sm font-semibold">{info.label} <span className="text-white/30 text-xs font-normal">· {info.hint}</span></p>
+          )}
 
           {!info.noColor && <div>
-            <p className={label}>{info.usesColor2 ? 'FROM COLOUR' : 'COLOUR'}</p>
+            <p className={label}>{clip.effect === 'custom' ? 'COLOUR 1 (r1 g1 b1)' : info.usesColor2 ? 'FROM COLOUR' : 'COLOUR'}</p>
             <div className="flex gap-1 flex-wrap items-center">
               <input type="color" value={clip.color} onFocus={checkpoint} onChange={(e) => updateClip(clip.id, { color: e.target.value })} className="w-8 h-6 bg-transparent cursor-pointer" aria-label="Colour" />
               {SWATCHES.map((c) => (
@@ -68,7 +102,7 @@ export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; aud
 
           {info.usesColor2 && (
             <div>
-              <p className={label}>TO COLOUR</p>
+              <p className={label}>{clip.effect === 'custom' ? 'COLOUR 2 (r2 g2 b2)' : 'TO COLOUR'}</p>
               <div className="flex gap-1 flex-wrap items-center">
                 <input type="color" value={clip.color2} onFocus={checkpoint} onChange={(e) => updateClip(clip.id, { color2: e.target.value })} className="w-8 h-6 bg-transparent cursor-pointer" aria-label="Second colour" />
                 {SWATCHES.map((c) => (

@@ -2,11 +2,14 @@ import { create } from 'zustand'
 import { BaseStationSerial, findKnownPort, isWebSerialSupported, onKnownPortPlugged } from '@/lib/base-station-serial'
 import type { BaseCommand, BaseLink, SerialPortLike } from '@/lib/base-station-serial'
 import { SimulatedBase } from '@/lib/sync/simulated-base'
+import { WifiBaseLink } from '@/lib/wifi/wifi-link'
+import type { CostumeInfo } from '@/lib/wifi/protocol'
 import { useShowStore } from '@/store/useShowStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import type { LogType } from '@/store/useDashboardStore'
 import { PLACEMENTS } from '@/lib/show/body'
 import { parseCostume } from '@/lib/show/model'
+import type { DancerSegment, PerDancer } from '@/lib/show/model'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import type { Placement, StripPath } from '@/lib/show/body'
 
@@ -16,15 +19,40 @@ export interface CostumeZone {
   leds: number
   placement: Placement   // where the strip sits on the body (digital twin)
   paths?: StripPath[]    // drawn LED lines (front/back) when placement is 'custom'
+  pin?: number           // ESP32 GPIO data pin for this segment (written into the costume firmware)
 }
 
 interface CostumeState {
   zones: CostumeZone[]
+  /** Each dancer's own LED counts and pins (measured on their costume); see zonesForDancer. */
+  perDancer: PerDancer
+  /** Set (or with null, go back to the shared value for) one dancer's LED count or pin on a segment. */
+  setDancerSegment: (dancer: number, zoneId: string, patch: { leds?: number | null; pin?: number | null }) => void
+  /** Use the shared setup again for every segment of this dancer. */
+  resetDancer: (dancer: number) => void
   brightness: number          // % of full, applied in costume firmware
   baseConnected: boolean
-  baseKind: 'usb' | 'simulator' | null
+  baseKind: 'usb' | 'simulator' | 'wifi' | null
+  /** Wi-Fi link: costumes that have said hello (dancer, IP, state, signal). */
+  costumes: CostumeInfo[]
+  /** How ESP32 costumes get the show commands: the show's Wi-Fi router, or ESP-NOW from a base station on USB. */
+  link: 'wifi' | 'espnow'
+  /** The show router's Wi-Fi name, written into ESP32 firmware. */
+  wifiSsid: string
+  /** Its password: kept in memory only (never saved), typed before each firmware download session. */
+  wifiPassword: string
+  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string }>) => void
+  /** Show Mode over the show router: this computer becomes the base station (desktop app or npm run dev). */
+  connectWifi: () => Promise<void>
   /** Keep the base station's show clock on the music (T command every 2 s). */
   musicSync: boolean
+  /** Show Studio sends its preview to the costumes over Wi-Fi while playing or scrubbing. */
+  liveSuit: boolean
+  setLiveSuit: (on: boolean) => void
+  /** One live frame per dancer (1-based → R,G,B bytes); only over the Wi-Fi link. */
+  liveFrame: (frames: Map<number, Uint8Array>) => void
+  /** Ends the live preview: costumes go dark. */
+  liveEnd: () => void
   /** Base clock minus music at the last sync, ms (+ = base was ahead). */
   baseDriftMs: number | null
   /**
@@ -39,10 +67,12 @@ interface CostumeState {
   running: boolean
   beaconsOn: boolean
   addZone: (name: string, leds: number) => void
+  /** Add the left and right glove strips at the end of the segment list (each its own pin). */
+  addGloves: (left: { leds: number; pin: number }, right: { leds: number; pin: number }) => void
   updateZone: (id: string, patch: Partial<Omit<CostumeZone, 'id'>>) => void
   deleteZone: (id: string) => void
-  /** Replace every zone, e.g. from a costume template. */
-  setZones: (zones: CostumeZone[], label?: string) => void
+  /** Replace every zone, e.g. from a costume template (each dancer's own values are cleared unless given). */
+  setZones: (zones: CostumeZone[], label?: string, perDancer?: PerDancer) => void
   setBrightness: (v: number) => void
   connectBase: (port?: SerialPortLike) => Promise<void>
   connectSimulator: () => Promise<void>
@@ -148,7 +178,14 @@ function onBaseLine(line: string) {
 
 function onBaseClosed(unexpected: boolean) {
   pendingDrift = null
-  useCostumeStore.setState({ baseConnected: false, baseKind: null, baseDriftMs: null, baseDriftPpm: null, baseShowLengthMs: null })
+  const wasWifi = useCostumeStore.getState().baseKind === 'wifi'
+  useCostumeStore.setState({ baseConnected: false, baseKind: null, baseDriftMs: null, baseDriftPpm: null, baseShowLengthMs: null, costumes: [] })
+  if (wasWifi) {
+    log(unexpected ? 'ERROR' : 'INFO', unexpected
+      ? 'Wi-Fi link lost (LumaCue server stopped). Costumes keep playing their stored show; press CONNECT WI-FI again'
+      : 'Wi-Fi link stopped')
+    return
+  }
   log(
     unexpected ? 'ERROR' : 'INFO',
     unexpected
@@ -169,23 +206,56 @@ async function sendToBase(command: BaseCommand) {
 // The "Bench test" template: matches the bench firmware, 3 zones × 20 LEDs (1 m of 60 LED/m)
 const DEFAULT_ZONES: CostumeZone[] = COSTUME_TEMPLATES.find((t) => t.id === 'bench')!.zones.map((z) => ({ ...z }))
 const COSTUME_KEY = 'lumacue.costume.v1'
+const LINK_KEY = 'lumacue.link.v1'
+
+/** Link mode and Wi-Fi name saved in this browser (not the password). */
+function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string } {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LINK_KEY) : null
+    const v = raw ? JSON.parse(raw) : null
+    return {
+      link: v?.link === 'espnow' ? 'espnow' : 'wifi',
+      wifiSsid: typeof v?.wifiSsid === 'string' ? v.wifiSsid.slice(0, 32) : '',
+    }
+  } catch {
+    return { link: 'wifi', wifiSsid: '' }
+  }
+}
 
 /** Costume setup saved in this browser (same checks as a show file's); defaults if missing or damaged. */
-function loadCostume(): { zones: CostumeZone[]; brightness: number } {
+function loadCostume(): { zones: CostumeZone[]; brightness: number; perDancer: PerDancer } {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(COSTUME_KEY) : null
     const saved = raw ? parseCostume(JSON.parse(raw)) : null
-    return saved ?? { zones: DEFAULT_ZONES, brightness: 25 }
+    return saved ? { perDancer: {}, ...saved } : { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
   } catch {
-    return { zones: DEFAULT_ZONES, brightness: 25 }
+    return { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
   }
 }
 
 export const useCostumeStore = create<CostumeState>((set, get) => ({
   ...loadCostume(),
+  ...loadLink(),
+  wifiPassword: '',
+  costumes: [],
   baseConnected: false,
   baseKind: null,
   musicSync: true,
+  liveSuit: true,
+  setLiveSuit: (on) => {
+    set({ liveSuit: on })
+    if (!on) get().liveEnd()
+    log('INFO', `Live preview on the suit ${on ? 'on: Show Studio drives the costumes over Wi-Fi' : 'off'}`)
+  },
+  liveFrame: (frames) => {
+    if (!(base instanceof WifiBaseLink) || !base.isConnected()) return
+    // A stored-show run gives way to the live preview (the server stops its beacons).
+    if (get().running || get().armed) set({ running: false, armed: false })
+    base.liveFrame(frames)
+  },
+  liveEnd: () => {
+    if (base instanceof WifiBaseLink) void base.liveEnd()
+  },
   baseDriftMs: null,
   baseShowLengthMs: null,
   baseDriftPpm: null,
@@ -206,6 +276,15 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     log('ACTION', `${name} added (${leds} LEDs)`)
   },
 
+  addGloves: (left, right) => {
+    const gloves: CostumeZone[] = [
+      { id: makeId(), name: 'Glove left', leds: left.leds, placement: 'glove-l', pin: left.pin },
+      { id: makeId(), name: 'Glove right', leds: right.leds, placement: 'glove-r', pin: right.pin },
+    ]
+    set((s) => ({ zones: [...s.zones, ...gloves] }))
+    log('ACTION', `Gloves added: left ${left.leds} LEDs on GPIO ${left.pin}, right ${right.leds} LEDs on GPIO ${right.pin}`)
+  },
+
   updateZone: (id, patch) => {
     set((s) => ({ zones: s.zones.map((z) => (z.id === id ? { ...z, ...patch } : z)) }))
   },
@@ -216,12 +295,38 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     if (zone) log('WARN', `${zone.name} removed`)
   },
 
-  setZones: (zones, label) => {
-    set({ zones })
+  setZones: (zones, label, perDancer = {}) => {
+    set({ zones, perDancer })
     log('ACTION', `Costume set up${label ? ` (${label})` : ''}: ${zones.length} zones, ${zones.reduce((n, z) => n + z.leds, 0)} LEDs`)
   },
 
   setBrightness: (v) => set({ brightness: v }),
+
+  setDancerSegment: (dancer, zoneId, patch) => {
+    set((s) => {
+      const own: Record<string, DancerSegment> = { ...(s.perDancer[dancer] ?? {}) }
+      const seg: DancerSegment = { ...(own[zoneId] ?? {}) }
+      for (const k of ['leds', 'pin'] as const) {
+        if (patch[k] === null) delete seg[k]
+        else if (patch[k] !== undefined) seg[k] = patch[k]!
+      }
+      if (Object.keys(seg).length) own[zoneId] = seg
+      else delete own[zoneId]
+      const perDancer = { ...s.perDancer }
+      if (Object.keys(own).length) perDancer[dancer] = own
+      else delete perDancer[dancer]
+      return { perDancer }
+    })
+  },
+
+  resetDancer: (dancer) => {
+    set((s) => {
+      const perDancer = { ...s.perDancer }
+      delete perDancer[dancer]
+      return { perDancer }
+    })
+    log('INFO', `Dancer ${dancer + 1} uses the shared costume setup again`)
+  },
 
   connectBase: async (port) => {
     if (!isWebSerialSupported()) {
@@ -253,6 +358,30 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     set({ baseConnected: true, baseKind: 'simulator', beaconsOn: true, armed: false, running: false, baseDriftMs: null, baseShowLengthMs: null })
     void sendToBase('STATUS')
     log('SYNC', 'Simulated base station connected (no hardware). Its clock runs 0.2 % fast on purpose')
+  },
+
+  setLink: (patch) => {
+    set(patch)
+    const { link, wifiSsid } = get()
+    try { window.localStorage.setItem(LINK_KEY, JSON.stringify({ link, wifiSsid })) } catch { /* storage blocked */ }
+  },
+
+  connectWifi: async () => {
+    if (base.isConnected()) return
+    const wifi = new WifiBaseLink(() => useShowStore.getState().project.lengthMs, (costumes) => set({ costumes }))
+    try {
+      await wifi.connect(onBaseLine, (unexpected) => {
+        set({ costumes: [] })
+        onBaseClosed(unexpected)
+      })
+    } catch (e) {
+      log('ERROR', `Wi-Fi link not started: ${(e as Error).message}`)
+      return
+    }
+    base = wifi
+    set({ baseConnected: true, baseKind: 'wifi', beaconsOn: true, armed: false, running: false, baseDriftMs: null, baseShowLengthMs: null })
+    void sendToBase('STATUS')
+    log('SYNC', 'Wi-Fi link started: this computer is the base station on the show router. Costumes appear below as they say hello')
   },
 
   setMusicSync: (on) => {
@@ -331,6 +460,6 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
 
 // Keep Costume setup across reloads (sections and firmware downloads refer to these zone ids).
 useCostumeStore.subscribe((s, prev) => {
-  if (s.zones === prev.zones && s.brightness === prev.brightness) return
-  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness })) } catch { /* storage blocked */ }
+  if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer) return
+  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer })) } catch { /* storage blocked */ }
 })
