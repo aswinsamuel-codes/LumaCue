@@ -20,6 +20,13 @@ All notable changes to LumaCue. Versions follow [Semantic Versioning](https://se
 - Stage animations for several suits (`dancer`, `dancers` inputs) and a two-suit demo show.
 - Hand-made song show for suit 1 and its real LED layout in the twin.
 
+### Changed
+- **New logo, "Precision grid":** a 4 × 4 grid of LED squares, six lit as an L, with a pink cue square. On the login screen the L squares slide in one by one and the cue snaps on; the desktop splash loops the same build while LumaCue starts. New app icons and favicon (`desktop/make_icons.py`).
+
+### Security
+- `npm start` listens on 127.0.0.1 only (a device on the show network could otherwise fake the headers the local API routes check). Every page now refuses to be framed by other sites (`X-Frame-Options`, `frame-ancestors`), and build-tool dependencies were updated (`npm audit fix`). See SECURITY.md.
+- A crash screen (Try again / Reload) instead of a blank page.
+
 ### Fixed
 - Flicker on the strips: I2S LED output by default, dithering off.
 

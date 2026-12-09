@@ -11,7 +11,7 @@
     "dev": "next dev -H 127.0.0.1",
     "dev:test": "LUMACUE_DIST_DIR=.next-test NEXT_PUBLIC_LUMACUE_TEST=1 next dev -H 127.0.0.1 -p 3100",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "desktop": "npm run build:standalone && electron desktop/main.cjs",
     "desktop:dev": "electron desktop/main.cjs --dev",
     "desktop:dist": "npm run build:standalone && electron-builder --publish never",

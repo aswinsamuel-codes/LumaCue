@@ -183,15 +183,14 @@ export default function LoginPage() {
         <div className="flex flex-col items-center mb-8">
           <div className="relative mb-5">
             <LogoMark size={104} />
-            <div className="absolute inset-0 rounded-[28px] bg-gradient-to-br from-cyan-400 via-purple-500 to-pink-500 blur-2xl opacity-30 -z-10" />
           </div>
           <motion.h1 className="text-white text-3xl font-bold tracking-widest mb-1"
-            initial={{ opacity: 0, letterSpacing: '0.5em' }} animate={{ opacity: 1, letterSpacing: '0.1em' }}
-            transition={{ delay: 0.9, duration: 0.8 }}>
+            initial={{ opacity: 0, letterSpacing: '0.4em' }} animate={{ opacity: 1, letterSpacing: '0.1em' }}
+            transition={{ delay: 1.25, duration: 0.45, ease: [0.7, 0, 0.2, 1] }}>
             Luma<span className="text-white/40">Cue</span>
           </motion.h1>
           <motion.p className="text-white/30 text-sm font-mono tracking-wider"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.6 }}>
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6, duration: 0.4 }}>
             LED DANCE SHOW CONTROL
           </motion.p>
         </div>

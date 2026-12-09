@@ -1,4 +1,5 @@
 'use client'
+import LogoMark from '@/components/LogoMark'
 import { useState, useEffect } from 'react'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
@@ -57,12 +58,7 @@ export default function TopBar() {
   return (
     <header className="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-black/40 backdrop-blur-sm shrink-0">
       <div className="flex items-center gap-3">
-        <div className="relative">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center">
-            <span className="text-white font-black text-xs">L</span>
-          </div>
-          <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 blur-md opacity-40 -z-10" />
-        </div>
+        <LogoMark size={32} animate={false} />
         <div>
           <span className="text-white font-bold text-sm tracking-widest">Luma</span>
           <span className="text-white/40 font-light text-sm">Cue</span>
