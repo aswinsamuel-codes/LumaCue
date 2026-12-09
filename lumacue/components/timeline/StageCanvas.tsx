@@ -7,6 +7,7 @@ import { zonesForDancer } from '@/lib/show/model'
 import type { ShowProject } from '@/lib/show/model'
 import { benchPixelCount, benchPositions, benchVisibleColor, benchZoneLeds, compileBenchCues, renderBench } from '@/lib/show/bench'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { useDesignStore } from '@/store/useDesignStore'
 import type { BenchCue, BenchOutput, Board } from '@/lib/show/bench'
 
 /** Which firmware the Costume view shows: the Nano bench (5 mm LEDs or a strip) or the ESP32 suit (every segment, exact LED counts). */
@@ -58,10 +59,49 @@ function renderBenchFrame(cues: BenchCue[], output: BenchOutput, layout: Costume
   })
 }
 
+/** A sketch on white paper (mostly light pixels): drawn inverted, light lines on the dark stage. */
+function mostlyLight(img: HTMLImageElement) {
+  try {
+    const c = document.createElement('canvas')
+    c.width = 16; c.height = 32
+    const g = c.getContext('2d')
+    if (!g) return false
+    g.drawImage(img, 0, 0, 16, 32)
+    const d = g.getImageData(0, 0, 16, 32).data
+    let sum = 0
+    for (let i = 0; i < d.length; i += 4) sum += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255
+    return sum / (d.length / 4) > 0.6
+  } catch {
+    return false
+  }
+}
+
+/** The costume picture fitted into the figure's 100 × 200 box, dimmed so the LEDs stand out. */
+function drawDesign(ctx: CanvasRenderingContext2D, img: HTMLImageElement, invert: boolean) {
+  const k = Math.min(100 / img.naturalWidth, 200 / img.naturalHeight)
+  const w = img.naturalWidth * k, h = img.naturalHeight * k
+  ctx.save()
+  ctx.globalAlpha = invert ? 0.45 : 0.32
+  if (invert) ctx.filter = 'invert(1)'
+  ctx.drawImage(img, (100 - w) / 2, (200 - h) / 2, w, h)
+  ctx.restore()
+}
+
 export default function StageCanvas({ project, layout, timeMs, view, focusDancer, brightness, xray, dark = false, bench = null, onPickDancer }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const frame = useRef(new Float32Array(0))
   const [size, setSize] = useState({ w: 0, h: 0 })
+  // The costume's own picture (Costume setup → Your design), drawn in place of the plain figure.
+  const designFront = useDesignStore((s) => s.front)
+  const [designImg, setDesignImg] = useState<{ img: HTMLImageElement; invert: boolean } | null>(null)
+  useEffect(() => {
+    if (!designFront) { const t = setTimeout(() => setDesignImg(null), 0); return () => clearTimeout(t) }
+    const img = new Image()
+    let live = true
+    img.onload = () => { if (live) setDesignImg({ img, invert: mostlyLight(img) }) }
+    img.src = designFront
+    return () => { live = false }
+  }, [designFront])
   const zoneIds = useMemo(() => layout.zones.map((z) => z.id), [layout])
   // Each dancer's costume as set up (their own LED counts where they differ from the shared setup).
   const costumeZones = useCostumeStore((s) => s.zones)
@@ -138,7 +178,10 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
       ctx.save()
       ctx.translate(cx - 50 * s, top)
       ctx.scale(s, s)
-      if (!xray) drawSilhouette(ctx)
+      if (!xray) {
+        if (designImg) drawDesign(ctx, designImg.img, designImg.invert)
+        else drawSilhouette(ctx)
+      }
 
       // Dark LEDs first, then lit ones added on top so overlaps glow.
       ctx.globalCompositeOperation = 'source-over'
@@ -203,7 +246,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
         ? `COSTUME VIEW · what the ESP32 firmware lights: ${who}${benchZoneLeds(zl, 'esp32').length} segments, ${benchZoneLeds(zl, 'esp32').reduce((a, b) => a + b, 0)} LEDs (${benchZoneLeds(zl, 'esp32').join('/')})`
         : `COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zl).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
     }
-  }, [project, layout, layouts, ledRange, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos])
+  }, [project, layout, layouts, ledRange, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos, designImg])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (view === 'single' || !onPickDancer) return

@@ -8,6 +8,8 @@ const Stage3D = dynamic(() => import('@/components/timeline/Stage3D'), { ssr: fa
 import BenchTestLog from '@/components/showmode/BenchTestLog'
 import CostumePanel from '@/components/showmode/CostumePanel'
 import CostumeSetupDialog from '@/components/timeline/CostumeSetupDialog'
+import AddDancerDialog from '@/components/costume/AddDancerDialog'
+import { useRemoveDancer } from '@/lib/show/use-remove-dancer'
 import { buildLayout } from '@/lib/show/body'
 import { formatShowTime } from '@/lib/show/model'
 import { useShowPlayback } from '@/lib/show/playback'
@@ -28,13 +30,15 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
   const project = useShowStore((s) => s.project)
   const {
     zones, brightness, baseConnected, baseKind, armed, running, beaconsOn, musicSync, baseDriftMs, baseDriftPpm, baseShowLengthMs, speakerDelayMs,
-    costumes, connectWifi,
+    costumes, connectWifi, link, wifiSsid,
     connectBase, connectSimulator, disconnectBase, arm, start, blackout, toggleBeacons, showEnded, setMusicSync, syncToMusic, setSpeakerDelay, measureDrift,
   } = useCostumeStore()
   const pb = useShowPlayback()
   const { view3d, setView3d, simulation, setSimulation } = useViewStore()
   // Costume setup for one dancer (LED counts and pins), opened from a costume card or the router table.
   const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
+  const [addDancer, setAddDancer] = useState(false)
+  const removeDancer = useRemoveDancer()
   const layout = useMemo(() => buildLayout(zones), [zones])
   // Which costumes carry the show as it is now (by the last firmware download for each dancer).
   const { perDancer: firmware, toUpdate: staleCount } = useFirmwareStatus()
@@ -178,7 +182,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
             <p className="text-white/60 text-[10px] font-mono tracking-widest">COSTUMES · click one to set its LED counts and pins</p>
             <SimulationToggle on={false} onChange={setSimulation} />
           </div>
-          <div className="flex-1 min-h-0"><CostumePanel firmware={firmware} onSetup={(d) => { if (!running) setSetup({ dancer: d }) }} /></div>
+          <div className="flex-1 min-h-0"><CostumePanel firmware={firmware} onSetup={(d) => { if (!running) setSetup({ dancer: d }) }} onAdd={running ? undefined : () => setAddDancer(true)} onRemove={running ? undefined : (d) => { void removeDancer(d) }} /></div>
         </div>
       ) : (
       <div className="relative flex-1 min-w-0 rounded-xl border border-white/10 overflow-hidden">
@@ -217,7 +221,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
               {!baseConnected && (
                 <button
                   onClick={() => void connectWifi()}
-                  title="Run the costumes over the show's Wi-Fi router: this computer becomes the base station (connect it to the router first). Needs the LumaCue desktop app or npm run dev"
+                  title={`Talk to the costumes over the show hotspot: this computer becomes the base station. It doesn't join any Wi-Fi itself: join ${wifiSsid.trim() ? `“${wifiSsid.trim()}”` : 'the show hotspot'} from this computer's Wi-Fi menu first`}
                   className="text-[10px] px-2 py-1.5 rounded bg-green-500/15 border border-green-500/30 text-green-300 hover:bg-green-500/25 transition-all font-mono"
                 >
                   CONNECT WI-FI
@@ -242,9 +246,19 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
               </button>
             </div>
           </div>
+          {link === 'wifi' && (!baseConnected || baseKind === 'wifi') && (
+            <p className="mt-2 text-[10px] font-mono text-cyan-200/70" aria-label="Show hotspot">
+              {wifiSsid.trim()
+                ? <>📶 Costumes join “{wifiSsid.trim()}”. Put this computer on it too (its Wi-Fi menu){baseConnected ? '' : ', then CONNECT WI-FI'}.</>
+                : <>📶 No show hotspot set: Costume setup → 📶 Show hotspot.</>}
+              {baseKind === 'wifi' && costumes.every((c) => !c.online) && wifiSsid.trim() && (
+                <span className="block text-amber-200/80 mt-0.5">No costume online yet: is this computer on “{wifiSsid.trim()}”, the hotspot on (2.4 GHz) and the costumes powered?</span>
+              )}
+            </p>
+          )}
           {baseKind === 'wifi' && (
             <div className="mt-3">
-              <p className="text-white/30 text-[10px] font-mono mb-1">COSTUMES ON THE ROUTER</p>
+              <p className="text-white/30 text-[10px] font-mono mb-1">COSTUMES ON THE HOTSPOT</p>
               <table className="w-full text-[11px] font-mono">
                 <tbody>
                   {Array.from({ length: project.dancers }, (_, d) => {
@@ -429,6 +443,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
       </div>
       {benchLogOpen && <BenchTestLog onClose={() => setBenchLogOpen(false)} />}
       {setup && <CostumeSetupDialog dancer={setup.dancer} onDancer={(d) => setSetup({ dancer: d })} onClose={() => setSetup(null)} />}
+      {addDancer && <AddDancerDialog onClose={() => setAddDancer(false)} />}
     </div>
   )
 }

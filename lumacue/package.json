@@ -1,6 +1,6 @@
 {
   "name": "pov-stage",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Light shows for LED dance costumes",
   "author": "Aswin Samuel",
@@ -9,8 +9,9 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
+    "dev:test": "LUMACUE_DIST_DIR=.next-test NEXT_PUBLIC_LUMACUE_TEST=1 next dev -H 127.0.0.1 -p 3100",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "desktop": "npm run build:standalone && electron desktop/main.cjs",
     "desktop:dev": "electron desktop/main.cjs --dev",
     "desktop:dist": "npm run build:standalone && electron-builder --publish never",
@@ -22,12 +23,14 @@
     "build:standalone": "next build && node desktop/prepare-standalone.cjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "framer-motion": "^11.18.2",
     "next": "^16.4.6",
     "react": "19.2.4",
     "react-colorful": "^5.6.1",
     "react-dom": "19.2.4",
     "three": "0.170.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

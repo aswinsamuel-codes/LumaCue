@@ -129,6 +129,18 @@ export function checkWifi(link: CostumeLink): string[] {
   return out
 }
 
+/**
+ * What still stops a costume joining the hotspot, before building its
+ * firmware: checkWifi, plus a missing password (unless the hotspot is open).
+ * The password is saved with the show hotspot in the person's workspace.
+ */
+export function hotspotProblems(link: CostumeLink & { open?: boolean }): string[] {
+  if (link.mode !== 'wifi') return []
+  const out = checkWifi(link)
+  if (!out.length && !link.password && !link.open) out.push('Enter the hotspot password (or tick “No password” if the hotspot has none)')
+  return out
+}
+
 /** A C string literal for the sketch (checked ASCII). */
 const cLiteral = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 

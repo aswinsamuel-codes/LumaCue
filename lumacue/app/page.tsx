@@ -16,6 +16,9 @@ import YouTubeDock from '@/components/YouTubeDock'
 import { useShowStore } from '@/store/useShowStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { useSessionStore } from '@/store/useSessionStore'
+import PeopleArea from '@/components/PeopleArea'
+import ProfilePanel from '@/components/ProfilePanel'
 
 export default function Home() {
   const { zones, authenticated, addZone, deleteZone, initializeWebSocket } = useDashboardStore()
@@ -24,6 +27,7 @@ export default function Home() {
   const [tab, setTab] = useState<ShowTab>('band')
   const watchBaseStation = useCostumeStore((s) => s.watchBaseStation)
   const showLengthMs = useShowStore((s) => s.project.lengthMs)
+  const peopleOpen = useSessionStore((s) => s.peopleOpen && s.user?.role === 'admin')
 
   // Start both hardware links after authentication. Each one reconnects on its own.
   useEffect(() => {
@@ -55,6 +59,10 @@ export default function Home() {
       </div>
 
       <TopBar />
+      <ProfilePanel />
+      {/* People replaces the tabs while open; the tabs stay mounted so a running show keeps going */}
+      {peopleOpen && <PeopleArea />}
+      <div className={peopleOpen ? 'hidden' : 'contents'}>
       <TabBar active={tab} onChange={setTab} />
 
       <main className="flex flex-1 gap-3 p-3 overflow-hidden relative">
@@ -115,6 +123,7 @@ export default function Home() {
           </div>
         </div>
       </main>
+      </div>
 
       {/* Add Zone Modal */}
       {showAddZone && (

@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "lumacue", "run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "lumacue-test",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "lumacue", "run", "dev:test"],
+      "port": 3100
     }
   ]
 }

@@ -74,3 +74,19 @@ describe('no hard-coded access code left in the app', () => {
     expect(src).not.toMatch(/password\s*===\s*['"]/)
   })
 })
+
+describe('the web server (dev, npm start, Docker)', () => {
+  it('npm start listens on this computer only, like dev and the desktop app', async () => {
+    const pkg = JSON.parse((await import('node:fs')).readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    for (const s of ['dev', 'dev:test', 'start']) expect(pkg.scripts[s]).toMatch(/-H 127\.0\.0\.1/)
+  })
+  it('sends the anti-framing and no-sniff headers on every page', async () => {
+    const cfg = (await import('../next.config')).default
+    const rules = await cfg.headers!()
+    const h = Object.fromEntries(rules[0].headers.map((x) => [x.key, x.value]))
+    expect(rules[0].source).toBe('/:path*')
+    expect(h['X-Frame-Options']).toBe('DENY')
+    expect(h['Content-Security-Policy']).toContain("frame-ancestors 'none'")
+    expect(h['X-Content-Type-Options']).toBe('nosniff')
+  })
+})

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { withoutDancer } from '@/lib/show/dancers'
 
 /**
  * Remembers which show each dancer's costume firmware was built from, so Show
@@ -10,6 +11,9 @@ export interface FirmwareRecord {
   output: '5mm' | 'strip'
   board?: 'nano' | 'esp32'   // missing on records from before the ESP32 option = nano
   downloadedAt: number
+  /** How the costume gets the show commands, and the hotspot written into it (missing on older records). */
+  link?: 'wifi' | 'espnow'
+  hotspot?: string
 }
 
 const STORAGE_KEY = 'lumacue.firmware.v1'
@@ -24,7 +28,8 @@ function load(): Record<number, FirmwareRecord> {
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
       const r = v as Partial<FirmwareRecord> | null
       if (!/^\d+$/.test(k) || !r || typeof r.fingerprint !== 'string' || (r.output !== '5mm' && r.output !== 'strip')) continue
-      out[Number(k)] = { fingerprint: r.fingerprint, output: r.output, downloadedAt: Number(r.downloadedAt) || 0, ...(r.board === 'esp32' || r.board === 'nano' ? { board: r.board } : {}) }
+      out[Number(k)] = { fingerprint: r.fingerprint, output: r.output, downloadedAt: Number(r.downloadedAt) || 0, ...(r.board === 'esp32' || r.board === 'nano' ? { board: r.board } : {}),
+        ...(r.link === 'wifi' || r.link === 'espnow' ? { link: r.link } : {}), ...(typeof r.hotspot === 'string' ? { hotspot: r.hotspot.slice(0, 32) } : {}) }
     }
     return out
   } catch {
@@ -36,6 +41,8 @@ interface FirmwareState {
   byDancer: Record<number, FirmwareRecord>
   recordDownload: (dancer: number, rec: FirmwareRecord) => void
   forget: () => void
+  /** A dancer left the show: drop their record, later dancers' move down one. */
+  removeDancer: (dancer: number) => void
 }
 
 export const useFirmwareStore = create<FirmwareState>((set, get) => ({
@@ -45,8 +52,18 @@ export const useFirmwareStore = create<FirmwareState>((set, get) => ({
     set({ byDancer })
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(byDancer)) } catch { /* storage blocked */ }
   },
+  removeDancer: (dancer) => {
+    const byDancer = withoutDancer(get().byDancer, dancer)
+    set({ byDancer })
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(byDancer)) } catch { /* storage blocked */ }
+  },
   forget: () => {
     set({ byDancer: {} })
     try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* storage blocked */ }
   },
 }))
+
+/** Load the firmware records saved in this browser again (after a different person signs in). */
+export function reloadFirmwareFromStorage() {
+  useFirmwareStore.setState({ byDancer: load() })
+}

@@ -79,3 +79,59 @@ export function makeZip(files: { path: string; text: string }[], when = new Date
 
   return new Blob([...chunks, ...central, new Uint8Array(end.buffer)].map((c) => c.slice().buffer as ArrayBuffer), { type: 'application/zip' })
 }
+
+export interface ZipEntry { path: string; data: Uint8Array }
+
+/** Limits for reading a zip someone picked: a firmware download is a few hundred kB. */
+export const READ_LIMITS = { entries: 200, totalBytes: 20_000_000 }
+
+async function inflateRaw(data: Uint8Array, size: number): Promise<Uint8Array> {
+  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+  const out = new Uint8Array(await new Response(stream).arrayBuffer())
+  if (out.length !== size) throw new Error('A file in the zip is damaged.')
+  return out
+}
+
+/**
+ * Read a zip (stored or deflated entries, as LumaCue, macOS and Windows make
+ * them) from its central directory. Folders are skipped. Throws with a
+ * message for anything else: encrypted, zip64, damaged or too big.
+ */
+export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let eocd = -1
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
+    if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd < 0) throw new Error('That isn’t a zip file.')
+  const count = v.getUint16(eocd + 10, true)
+  let p = v.getUint32(eocd + 16, true)
+  if (count > READ_LIMITS.entries) throw new Error('That zip has too many files to be a LumaCue firmware.')
+  const dec = new TextDecoder()
+  const out: ZipEntry[] = []
+  let total = 0
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50) throw new Error('The zip file is damaged.')
+    const flags = v.getUint16(p + 8, true)
+    const method = v.getUint16(p + 10, true)
+    const csize = v.getUint32(p + 20, true)
+    const size = v.getUint32(p + 24, true)
+    const nameLen = v.getUint16(p + 28, true), extraLen = v.getUint16(p + 30, true), commentLen = v.getUint16(p + 32, true)
+    const local = v.getUint32(p + 42, true)
+    const path = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen))
+    p += 46 + nameLen + extraLen + commentLen
+    if (path.endsWith('/')) continue
+    if (flags & 1) throw new Error('The zip is password-protected.')
+    if (csize === 0xffffffff || size === 0xffffffff) throw new Error('That zip is too big to be a LumaCue firmware.')
+    total += size
+    if (total > READ_LIMITS.totalBytes) throw new Error('That zip is too big to be a LumaCue firmware.')
+    if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50) throw new Error('The zip file is damaged.')
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true)
+    const raw = bytes.subarray(start, start + csize)
+    if (raw.length !== csize) throw new Error('The zip file is cut short.')
+    if (method === 0) out.push({ path, data: raw.slice() })
+    else if (method === 8) out.push({ path, data: await inflateRaw(raw, size) })
+    else throw new Error('The zip uses a compression LumaCue can’t read. Zip it again with the normal settings.')
+  }
+  return out
+}

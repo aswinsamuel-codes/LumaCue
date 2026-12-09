@@ -3,6 +3,7 @@ import { BaseStationSerial, findKnownPort, isWebSerialSupported, onKnownPortPlug
 import type { BaseCommand, BaseLink, SerialPortLike } from '@/lib/base-station-serial'
 import { SimulatedBase } from '@/lib/sync/simulated-base'
 import { WifiBaseLink } from '@/lib/wifi/wifi-link'
+import { loadHotspot, saveHotspot } from '@/lib/show/hotspot'
 import type { CostumeInfo } from '@/lib/wifi/protocol'
 import { useShowStore } from '@/store/useShowStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
@@ -11,6 +12,7 @@ import { PLACEMENTS } from '@/lib/show/body'
 import { parseCostume } from '@/lib/show/model'
 import type { DancerSegment, PerDancer } from '@/lib/show/model'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
+import { withoutDancer } from '@/lib/show/dancers'
 import type { Placement, StripPath } from '@/lib/show/body'
 
 export interface CostumeZone {
@@ -28,6 +30,8 @@ interface CostumeState {
   perDancer: PerDancer
   /** Set (or with null, go back to the shared value for) one dancer's LED count or pin on a segment. */
   setDancerSegment: (dancer: number, zoneId: string, patch: { leds?: number | null; pin?: number | null }) => void
+  /** Forget a removed dancer's own counts and pins; later dancers' move down one. */
+  removeDancerSetup: (dancer: number) => void
   /** Use the shared setup again for every segment of this dancer. */
   resetDancer: (dancer: number) => void
   brightness: number          // % of full, applied in costume firmware
@@ -39,9 +43,11 @@ interface CostumeState {
   link: 'wifi' | 'espnow'
   /** The show router's Wi-Fi name, written into ESP32 firmware. */
   wifiSsid: string
-  /** Its password: kept in memory only (never saved), typed before each firmware download session. */
+  /** Its password: saved with the show hotspot in this person's workspace on this computer. */
   wifiPassword: string
-  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string }>) => void
+  /** The hotspot has no password (an open network): then an empty password is meant. */
+  wifiOpen: boolean
+  setLink: (patch: Partial<{ link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string; wifiOpen: boolean }>) => void
   /** Show Mode over the show router: this computer becomes the base station (desktop app or npm run dev). */
   connectWifi: () => Promise<void>
   /** Keep the base station's show clock on the music (T command every 2 s). */
@@ -206,19 +212,15 @@ async function sendToBase(command: BaseCommand) {
 // The "Bench test" template: matches the bench firmware, 3 zones × 20 LEDs (1 m of 60 LED/m)
 const DEFAULT_ZONES: CostumeZone[] = COSTUME_TEMPLATES.find((t) => t.id === 'bench')!.zones.map((z) => ({ ...z }))
 const COSTUME_KEY = 'lumacue.costume.v1'
-const LINK_KEY = 'lumacue.link.v1'
-
-/** Link mode and Wi-Fi name saved in this browser (not the password). */
-function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string } {
+/** The show hotspot saved in this person's workspace (password included), or the carried-over old setting. */
+function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: string; wifiOpen: boolean } {
+  let store: Storage | null = null
+  try { store = typeof window !== 'undefined' ? window.localStorage : null } catch { /* storage blocked */ }
   try {
-    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LINK_KEY) : null
-    const v = raw ? JSON.parse(raw) : null
-    return {
-      link: v?.link === 'espnow' ? 'espnow' : 'wifi',
-      wifiSsid: typeof v?.wifiSsid === 'string' ? v.wifiSsid.slice(0, 32) : '',
-    }
+    const h = loadHotspot(store)
+    return { link: h.link, wifiSsid: h.ssid, wifiPassword: h.password, wifiOpen: h.open }
   } catch {
-    return { link: 'wifi', wifiSsid: '' }
+    return { link: 'wifi', wifiSsid: '', wifiPassword: '', wifiOpen: false }
   }
 }
 
@@ -236,7 +238,6 @@ function loadCostume(): { zones: CostumeZone[]; brightness: number; perDancer: P
 export const useCostumeStore = create<CostumeState>((set, get) => ({
   ...loadCostume(),
   ...loadLink(),
-  wifiPassword: '',
   costumes: [],
   baseConnected: false,
   baseKind: null,
@@ -319,6 +320,8 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     })
   },
 
+  removeDancerSetup: (dancer) => set((s) => ({ perDancer: withoutDancer(s.perDancer, dancer) })),
+
   resetDancer: (dancer) => {
     set((s) => {
       const perDancer = { ...s.perDancer }
@@ -362,8 +365,8 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
 
   setLink: (patch) => {
     set(patch)
-    const { link, wifiSsid } = get()
-    try { window.localStorage.setItem(LINK_KEY, JSON.stringify({ link, wifiSsid })) } catch { /* storage blocked */ }
+    const { link, wifiSsid, wifiPassword, wifiOpen } = get()
+    try { saveHotspot(window.localStorage, { link, ssid: wifiSsid, password: wifiPassword, open: wifiOpen }) } catch { /* storage blocked */ }
   },
 
   connectWifi: async () => {
@@ -463,3 +466,8 @@ useCostumeStore.subscribe((s, prev) => {
   if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer) return
   try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer })) } catch { /* storage blocked */ }
 })
+
+/** Load the costume setup saved in this browser again (after a different person signs in). */
+export function reloadCostumeFromStorage() {
+  useCostumeStore.setState({ ...loadCostume(), ...loadLink() })
+}

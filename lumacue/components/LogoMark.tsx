@@ -1,56 +1,55 @@
 'use client'
 /**
- * The LumaCue mark, animated: the eight LEDs of the "L" light up one after
- * another like a costume chase, then the sweep arc draws in and the cue point
- * flashes. After that the mark breathes gently. Respects prefers-reduced-motion.
+ * The LumaCue mark, "Precision grid": a 4 × 4 grid of LED squares on a dark
+ * tile. Six squares form the L (a strip of LEDs); the top-right square is the
+ * cue, in pink.
+ *
+ * Intro (animate): the empty grid fades in, the six L squares slide in one
+ * after another with a stepped, mechanical motion (the upright from above,
+ * the foot from the left), then the cue square snaps on. After that the cue
+ * blinks softly, like a status LED. Respects prefers-reduced-motion.
+ * The same geometry is in public/lumacue-logo.svg, desktop/splash.html and
+ * desktop/make_icons.py.
  */
-const DOTS: [number, number][] = [
-  [44, 30], [44, 46], [44, 62], [44, 78], [44, 94], [60, 94], [76, 94], [92, 94],
-]
+const CELL = 20, GAP = 4, ORIGIN = 18          // 4 × 20 + 3 × 4 = 92, centred on the 128 tile
+const at = (n: number) => ORIGIN + n * (CELL + GAP)
+/** The L: down the left column, then along the bottom row. */
+const L_CELLS: [number, number][] = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3]]
+const CUE: [number, number] = [3, 0]
 
-export default function LogoMark({ size = 96, loop = false }: { size?: number; loop?: boolean }) {
-  const cycle = loop ? 'infinite' : '1'
+export default function LogoMark({ size = 96, animate = true }: { size?: number; animate?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 128 128" role="img" aria-label="LumaCue" className="lc-mark">
-      <style>{`
-        .lc-mark .lc-dot { opacity: .12; animation: lc-dot 2.4s ease-out ${cycle} both; }
-        .lc-mark .lc-arc { stroke-dasharray: 101; stroke-dashoffset: 101; animation: lc-arc 2.4s ease-in-out ${cycle} both; }
-        .lc-mark .lc-cue { opacity: 0; transform-origin: 89.25px 48.75px; animation: lc-cue 2.4s ease-out ${cycle} both; }
-        .lc-mark .lc-all { animation: lc-breathe 3.2s ease-in-out 2.4s infinite; }
-        @keyframes lc-dot { 0% { opacity: .12 } 12% { opacity: 1 } 100% { opacity: 1 } }
-        @keyframes lc-arc { 0%, 40% { stroke-dashoffset: 101 } 75%, 100% { stroke-dashoffset: 0 } }
-        @keyframes lc-cue { 0%, 72% { opacity: 0; transform: scale(.2) } 82% { opacity: 1; transform: scale(1.6) } 100% { opacity: 1; transform: scale(1) } }
-        @keyframes lc-breathe { 0%, 100% { filter: brightness(1) } 50% { filter: brightness(1.25) } }
-        @media (prefers-reduced-motion: reduce) {
-          .lc-mark .lc-dot, .lc-mark .lc-arc, .lc-mark .lc-cue, .lc-mark .lc-all { animation: none; opacity: 1; stroke-dashoffset: 0; }
-        }
-      `}</style>
-      <defs>
-        <linearGradient id="lcm-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#22D3EE" />
-          <stop offset="0.5" stopColor="#A855F7" />
-          <stop offset="1" stopColor="#EC4899" />
-        </linearGradient>
-        <radialGradient id="lcm-tile" cx="0.3" cy="0.25" r="0.9">
-          <stop offset="0" stopColor="#1B1530" />
-          <stop offset="1" stopColor="#08070C" />
-        </radialGradient>
-        <filter id="lcm-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="2.2" result="b" />
-          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
-      <rect width="128" height="128" rx="28" fill="url(#lcm-tile)" />
-      <g className="lc-all">
-        <path className="lc-arc" d="M44 30 A64 64 0 0 1 108 94" fill="none" stroke="url(#lcm-grad)"
-          strokeWidth="4" strokeLinecap="round" filter="url(#lcm-glow)" />
-        <g fill="url(#lcm-grad)" filter="url(#lcm-glow)">
-          {DOTS.map(([cx, cy], i) => (
-            <circle key={i} className="lc-dot" cx={cx} cy={cy} r="6" style={{ animationDelay: `${i * 0.11}s` }} />
-          ))}
-        </g>
-        <circle className="lc-cue" cx="89.25" cy="48.75" r="5" fill="#FFFFFF" filter="url(#lcm-glow)" />
+    <svg width={size} height={size} viewBox="0 0 128 128" role="img" aria-label="LumaCue" className={animate ? 'lc-mark lc-anim' : 'lc-mark'}>
+      {animate && (
+        <style>{`
+          .lc-anim .lc-grid { opacity: 0; animation: lc-fade .25s ease-out both; }
+          .lc-anim .lc-sq { opacity: 0; animation: lc-slide .32s steps(4, end) both; }
+          .lc-anim .lc-sq.lc-down { --from: translate(0, -24px); }
+          .lc-anim .lc-sq.lc-right { --from: translate(-24px, 0); }
+          .lc-anim .lc-cue { opacity: 0; transform-box: fill-box; transform-origin: center;
+            animation: lc-snap .22s cubic-bezier(.3, 1.6, .5, 1) 1.1s both, lc-blink 3.2s ease-in-out 2.2s infinite; }
+          @keyframes lc-fade { to { opacity: 1 } }
+          @keyframes lc-slide { from { opacity: 1; transform: var(--from) } to { opacity: 1; transform: none } }
+          @keyframes lc-snap { from { opacity: 1; transform: scale(.4) } to { opacity: 1; transform: scale(1) } }
+          @keyframes lc-blink { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+          @media (prefers-reduced-motion: reduce) {
+            .lc-anim .lc-grid, .lc-anim .lc-sq, .lc-anim .lc-cue { animation: none; opacity: 1; transform: none; }
+          }
+        `}</style>
+      )}
+      <rect width="128" height="128" rx="28" fill="#0B0A12" />
+      <g className="lc-grid" fill="#1C1A28">
+        {Array.from({ length: 16 }, (_, k) => (
+          <rect key={k} x={at(k % 4)} y={at(Math.floor(k / 4))} width={CELL} height={CELL} rx="3" />
+        ))}
       </g>
+      <g fill="#E5E7EB">
+        {L_CELLS.map(([cx, cy], i) => (
+          <rect key={i} className={`lc-sq ${cy < 3 || cx === 0 ? 'lc-down' : 'lc-right'}`} x={at(cx)} y={at(cy)} width={CELL} height={CELL} rx="3"
+            style={animate ? { animationDelay: `${0.15 + i * 0.15}s` } : undefined} />
+        ))}
+      </g>
+      <rect className="lc-cue" x={at(CUE[0])} y={at(CUE[1])} width={CELL} height={CELL} rx="3" fill="#EC4899" />
     </svg>
   )
 }

@@ -4,13 +4,14 @@
  * Zone ids are a, b, c… in every template, so sections and clips that
  * target a zone keep working when you switch template.
  */
-import type { Placement } from '@/lib/show/body'
+import type { Placement, StripPath } from '@/lib/show/body'
+import { SUIT1_TEMPLATE } from '@/lib/show/suit1-template'
 
 export interface CostumeTemplate {
   id: string
   label: string
   hint: string
-  zones: { id: string; name: string; leds: number; placement: Placement; pin?: number }[]
+  zones: { id: string; name: string; leds: number; placement: Placement; pin?: number; paths?: StripPath[] }[]
 }
 
 export const COSTUME_TEMPLATES: CostumeTemplate[] = [
@@ -86,4 +87,5 @@ export const COSTUME_TEMPLATES: CostumeTemplate[] = [
       { id: 'h', name: 'Shoe right', leds: 15, placement: 'shoe-r', pin: 22 },
     ],
   },
+  SUIT1_TEMPLATE,
 ]

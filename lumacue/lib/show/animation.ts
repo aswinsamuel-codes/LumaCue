@@ -11,6 +11,8 @@
  */
 
 import { STAGE_EXAMPLES } from '@/lib/show/stage-animations'
+import { COSTUME_EXAMPLES, CYBER_EXAMPLES } from '@/lib/show/cyber-animations'
+import { CALM_EXAMPLES, ENERGY_EXAMPLES } from '@/lib/show/mood-animations'
 
 export interface CustomAnimation {
   id: string
@@ -117,8 +119,30 @@ float h = seg / 8.0 + t / 4000.0;
 r = hueR(h); g = hueG(h); b = hueB(h);
 `,
   },
+  ...COSTUME_EXAMPLES,
   ...STAGE_EXAMPLES,
+  ...CYBER_EXAMPLES,
+  ...ENERGY_EXAMPLES,
+  ...CALM_EXAMPLES,
 ]
+
+export type LibraryKind = 'costume' | 'stage' | 'cyber' | 'energy' | 'calm'
+export const LIBRARY_KINDS: { id: LibraryKind; label: string; short: string; help: string }[] = [
+  { id: 'cyber', label: '⚡ Cyberpunk & split', short: '⚡ Cyber', help: 'Neon, glitch and scan looks; light that splits apart across the dancers and merges back into one' },
+  { id: 'energy', label: '🔥 Energetic', short: '🔥 Hype', help: 'For drops, choruses and fast beats: strobes, thumps, fireworks, shockwaves' },
+  { id: 'calm', label: '🌙 Calm', short: '🌙 Calm', help: 'For intros, slow songs and quiet moments: slow breathing, ocean, candlelight, stars' },
+  { id: 'stage', label: '👯 Across all dancers', short: '👯 Line', help: 'One effect spread over the whole line: passes, waves, call and response' },
+  { id: 'costume', label: '👕 One costume', short: '👕 Solo', help: 'Each dancer plays it on their own suit' },
+]
+
+/** The library name without its group prefix (Cyber:, Stage:, Energy:, Calm:). */
+export const shortAnimName = (name: string) => name.replace(/^(Cyber|Stage|Energy|Calm): /, '')
+
+/** Every ready-made animation, for the Animations library. */
+export const LIBRARY: { name: string; code: string; kind: LibraryKind }[] = EXAMPLES.map((e) => ({
+  ...e,
+  kind: e.name.startsWith('Cyber:') ? 'cyber' : e.name.startsWith('Stage:') ? 'stage' : e.name.startsWith('Energy:') ? 'energy' : e.name.startsWith('Calm:') ? 'calm' : 'costume',
+}))
 
 /**
  * Built-in effects the ESP32 plays LED by LED with the animation engine, so they

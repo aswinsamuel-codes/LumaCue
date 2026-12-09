@@ -4,11 +4,30 @@ All notable changes to LumaCue. Versions follow [Semantic Versioning](https://se
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 - **⚡ Flash Dancer N to USB board** in the Costume firmware dialog: LumaCue builds the dancer's ESP32 firmware and uploads it over USB with `arduino-cli`, shows the progress, and checks the board joined the Wi-Fi. No zip and no Arduino IDE needed. `/api/flash` is local-only, accepts only the costume sketch and listed USB ports, runs one flash at a time, deletes the sketch (with the Wi-Fi password) afterwards, and is off in Docker (`LUMACUE_FLASH=off`).
+- **＋ Add dancer** (Show Studio toolbar and a Show Mode card): set up the new suit's LED counts and GPIO pins, copied from Dancer 1 or another dancer, then flash its ESP32 in the same dialog.
+- **⧉ Duplicate** a dancer wired to the same pins, and **✕ remove** a dancer (timeline header, Show Mode card, Costume setup); later dancers move up one.
+- **Suit 1 (from the sketch)** costume template, **upload your own design** (front/back picture shown on the digital twin and behind the LED line editor), and import/export of costume design files.
+- **People and Sign out:** each person on the laptop has their own access code and their own show, cues, costume setup and design pictures. Sign out (top bar) saves and locks the screen; the old single access code becomes the person "Admin" with the existing work.
+- **Admin and 👥 People area:** the first person is the admin and can add people, rename them, set new codes, make or remove admins and remove people. **Forgot access code?** prints a one-time reset code in the terminal running LumaCue; the work is kept.
+- **✏️ Sketch → Twin builder** (digital twin toolbar): draw each LED strip on a front/back dummy, or drag ready-made strip pieces (straight, curve, ring, L, U, V, zigzag) onto it and move, resize, rotate, mirror or copy them to the other side. The **🤖 AI** tab reads uploaded costume sketches with Claude and chats to build the twin, using the AI key from **👤 My profile** (click your name, top right) or `ant auth login`. Paste a key from Anthropic, OpenAI, Google Gemini, OpenRouter, Groq or xAI: LumaCue recognises the service by the key, checks it for free, lists its models that can read pictures and sends each request to that service. Without a key, the AI tab shows a banner pointing to the profile.
+- LumaCue's own confirm dialog in place of the browser's pop-ups.
+- **📶 Show hotspot**, one for the whole show, at the top of Costume setup (also in the firmware dialog and Add dancer): the phone hotspot or router every costume and this computer join. Its name and password go into every ESP32 firmware and are saved in the signed-in person's profile on this computer, so they don't have to be typed again. Download and flash wait until it's filled in (or **No password** is ticked). Each dancer shows whether their last firmware joins it (✓ ready, or ⚠ flash again: other hotspot / no hotspot) and **● online** once connected. Wi-Fi is the default; ESP-NOW with a base station is under **Advanced**. Show Mode says which hotspot to put the computer on, and hints when no costume comes online. A downloaded firmware picked with 📂 says which hotspot it joins and warns if it isn't the show hotspot.
+- **📚 Animations library** (71 ready-made): always shown in Show Studio's side panel under READY-MADE (one click adds it at the playhead or changes the selected clip) and in the Animations dialog, which previews each one on every dancer of the line at once. New: 21 **⚡ cyberpunk and split** animations across the dancers (split apart, merge into one, split & merge, divide & multiply, glitch, scanline, data rain, neon circuit, laser sweep, hologram, chromatic split, zipper, binary count, neon grid, shatter, power up, VHS tear, light cycles, heartbeat line, strobe chain, ripple from random) and 8 more for one costume (comet, sparkle, plasma, police lights, equalizer, aurora, rise up, fall down). **🔥 Energetic** (11: beat drop, bass thump, fireworks, hyper chase, confetti, shockwave, double-time strobe, jump, rave rainbow, build-up, pogo line) and **🌙 Calm** (11: ocean, candlelight, slow breathe, moonlight, starfield, sunrise, lava lamp, gentle pass, pastel drift, fireflies, tide). All 71 build into one ESP32 firmware (78 % of flash); a show holds up to 64.
+- **📂 Choose firmware .zip…** in the flash area: flash a costume firmware downloaded earlier, exactly as it was made (its dancer, segments and pins are shown first).
 - Live preview on the suit from Show Studio; ARM blinks the whole costume.
 - Stage animations for several suits (`dancer`, `dancers` inputs) and a two-suit demo show.
 - Hand-made song show for suit 1 and its real LED layout in the twin.
+
+### Changed
+- **New logo, "Precision grid":** a 4 × 4 grid of LED squares, six lit as an L, with a pink cue square. On the login screen the L squares slide in one by one and the cue snaps on; the desktop splash loops the same build while LumaCue starts. New app icons and favicon (`desktop/make_icons.py`).
+
+### Security
+- `npm start` listens on 127.0.0.1 only (a device on the show network could otherwise fake the headers the local API routes check). Every page now refuses to be framed by other sites (`X-Frame-Options`, `frame-ancestors`), and build-tool dependencies were updated (`npm audit fix`). See SECURITY.md.
+- A crash screen (Try again / Reload) instead of a blank page.
 
 ### Fixed
 - Flicker on the strips: I2S LED output by default, dithering off.
@@ -67,3 +86,4 @@ The first open-source release of LumaCue.
 
 [0.1.0]: https://github.com/aswinsamuel-codes/LumaCue/releases/tag/v0.1.0
 [0.2.0]: https://github.com/aswinsamuel-codes/LumaCue/releases/tag/v0.2.0
+[0.3.0]: https://github.com/aswinsamuel-codes/LumaCue/releases/tag/v0.3.0

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import CostumeSetup from '@/components/timeline/CostumeSetup'
+import HotspotSettings from '@/components/costume/HotspotSettings'
 
 /**
  * Costume setup as a side dialog. dancer null = the shared setup; a number =
@@ -25,6 +26,9 @@ export default function CostumeSetupDialog({ dancer, onDancer, onClose }: { danc
           >
             Done
           </button>
+        </div>
+        <div className="bg-[#0f0f0f] rounded-xl mb-3">
+          <HotspotSettings advanced dancers />
         </div>
         <div className="bg-[#0f0f0f] rounded-xl">
           <CostumeSetup dancer={dancer} onDancer={onDancer} />
