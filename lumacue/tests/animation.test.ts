@@ -74,6 +74,7 @@ describe('custom animation code', () => {
   it('the stage preview and the ESP32 costume light the same colours', () => {
     const show: ShowProject = { ...starterProject(), clips: [], animations: EXAMPLES.map((e, k) => ({ id: `a${k}`, name: e.name, code: e.code })) }
     show.clips = show.animations!.map((a, k) => ({ id: `c${k}`, track: -1, startMs: k * 1000, durationMs: 1000, effect: 'custom' as const, anim: a.id, color: '#FF0055', color2: '#00E5FF', zones: [], speed: 60 }))
+    show.lengthMs = show.clips.length * 1000   // room for every example
     const zones = [{ id: 'hat', leds: 12, placement: 'head' as const }, { id: 'top', leds: 30, placement: 'chest' as const }]
     const layout = buildLayout(zones)
     const { cues } = compileBenchCues(show, zones.map((z) => z.id), 0, 'strip', 'esp32')

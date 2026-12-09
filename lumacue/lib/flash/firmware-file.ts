@@ -12,6 +12,9 @@ export interface FirmwareFile {
   dancerId: number
   segments: { name: string; leds: number; pin: number }[]
   leds: number
+  /** How the board gets the show commands, and the hotspot it joins ('' for ESP-NOW or none). Never the password. */
+  link: 'wifi' | 'espnow'
+  ssid: string
 }
 
 const num = (re: RegExp, s: string) => { const m = re.exec(s); return m ? Number(m[1]) : null }
@@ -35,6 +38,8 @@ export function firmwareFromZip(entries: ZipEntry[]): FirmwareFile | { error: st
   const leds = list(/ZONE_LEDS\[NUM_ZONES\]\s*=\s*\{([^}]*)\}/, text).map(Number)
   const pins = list(/ZONE_PINS\[NUM_ZONES\]\s*=\s*\{([^}]*)\}/, text).map(Number)
   const names = list(/ZONE_NAMES\[NUM_ZONES\]\s*=\s*\{([^}]*)\}/, text).map((x) => x.replace(/^"|"$/g, ''))
+  const link = /#define\s+LINK_MODE\s+LINK_WIFI\b/.test(text) ? 'wifi' as const : 'espnow' as const
+  const ssid = link === 'wifi' ? (/WIFI_SSID\s*=\s*"((?:[^"\\]|\\.)*)"/.exec(text)?.[1] ?? '').replace(/\\(.)/g, '$1') : ''
   const segments = leds.map((n, i) => ({ name: names[i] ?? String.fromCharCode(65 + i), leds: n, pin: pins[i] }))
   return {
     files: [
@@ -44,5 +49,7 @@ export function firmwareFromZip(entries: ZipEntry[]): FirmwareFile | { error: st
     dancerId,
     segments,
     leds: leds.reduce((a, b) => a + b, 0),
+    link,
+    ssid,
   }
 }

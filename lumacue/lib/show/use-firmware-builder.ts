@@ -39,7 +39,8 @@ export function useFirmwareBuilder() {
   /** Remember which show these costumes now have, so Show Mode can say when firmware is out of date. */
   const recordFirmware = (t: Omit<FirmwareTarget, 'dancer'>, dancers: number[]) => {
     for (const d of dancers) {
-      recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: t.output, board: t.board, ...stripOf(d) }), output: t.output, board: t.board, downloadedAt: Date.now() })
+      recordDownload(d, { fingerprint: benchFingerprint(project, zoneIds, d, { output: t.output, board: t.board, ...stripOf(d) }), output: t.output, board: t.board, downloadedAt: Date.now(),
+        ...(t.board === 'esp32' ? { link, hotspot: link === 'wifi' ? wifiSsid.trim() : '' } : {}) })
     }
   }
 

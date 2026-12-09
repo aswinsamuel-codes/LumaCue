@@ -132,7 +132,7 @@ export function checkWifi(link: CostumeLink): string[] {
 /**
  * What still stops a costume joining the hotspot, before building its
  * firmware: checkWifi, plus a missing password (unless the hotspot is open).
- * The password isn't saved, so after reopening LumaCue it is empty again.
+ * The password is saved with the show hotspot in the person's workspace.
  */
 export function hotspotProblems(link: CostumeLink & { open?: boolean }): string[] {
   if (link.mode !== 'wifi') return []

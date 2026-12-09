@@ -21,13 +21,14 @@ export const PROFILES_KEY = 'lumacue.profiles.v1'
 export const MAX_PROFILES = 20
 export const MAX_NAME = 32
 
-/** Saved per person. Hardware link settings, hand-band zones and view options are shared. */
+/** Saved per person. USB base station settings, hand-band zones and view options are shared. */
 export const WORKSPACE_KEYS = [
   'lumacue.show.v1',
   'lumacue.costume.v1',
   'lumacue.costume-design.v1',
   'lumacue.firmware.v1',
-  'lumacue.ai-key.v1',   // the person's own Anthropic API key, set in 👤 My profile
+  'lumacue.ai-key.v1',   // the person's own AI key, set in 👤 My profile
+  'lumacue.hotspot.v1',  // the show hotspot the costumes join (Costume setup → 📶 Show hotspot)
 ] as const
 
 /** The admin (the person who set LumaCue up) adds, renames, resets and removes the other people. */

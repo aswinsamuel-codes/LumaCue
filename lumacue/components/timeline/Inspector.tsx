@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { SPREAD_ORDERS } from '@/lib/show/spread'
 import type { SpreadOrder } from '@/lib/show/spread'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { LIBRARY, LIBRARY_KINDS, shortAnimName, type LibraryKind } from '@/lib/show/animation'
 
 const SWATCHES = ['#FFFFFF', '#FF0033', '#FF6B00', '#FFD000', '#00FF66', '#00E5FF', '#2563EB', '#7C3AED', '#FF00CC', '#000000']
 
@@ -13,7 +14,8 @@ const label = 'text-white/30 text-[10px] font-mono tracking-widest mb-1'
 const input = 'w-full bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-purple-500/50'
 
 export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; audioLoaded: boolean }) {
-  const { project, selectedClipId, selectedTrack, addClip, updateClip, deleteClip, duplicateClip, checkpoint, setProject, spreadClip } = useShowStore()
+  const { project, selectedClipId, selectedTrack, addClip, updateClip, deleteClip, duplicateClip, checkpoint, setProject, spreadClip, addAnimation } = useShowStore()
+  const [readyKind, setReadyKind] = useState<LibraryKind>('cyber')
   const [spreadStep, setSpreadStep] = useState(150)
   const [spreadOrder, setSpreadOrder] = useState<SpreadOrder>('forward')
   const zones = useCostumeStore((s) => s.zones)
@@ -50,7 +52,7 @@ export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; aud
       {/* The show's own animations (Animations dialog) */}
       <div className="flex items-center justify-between">
         <p className={label}>MY ANIMATIONS</p>
-        <button onClick={() => useAnimationsDialog.getState().show()} className="text-purple-300/80 hover:text-purple-200 text-[10px] font-mono mb-1" title="Name a new animation and write its code">+ NEW</button>
+        <button onClick={() => useAnimationsDialog.getState().show('new')} className="text-purple-300/80 hover:text-purple-200 text-[10px] font-mono mb-1" title="Name a new animation and write its code">+ NEW</button>
       </div>
       <div className="grid grid-cols-2 gap-1 mb-4">
         {(project.animations ?? []).map((a) => (
@@ -68,10 +70,46 @@ export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; aud
           </button>
         ))}
         {!project.animations?.length && (
-          <button onClick={() => useAnimationsDialog.getState().show()} className="col-span-2 py-1.5 rounded-md border border-dashed border-white/15 text-white/40 text-[11px] hover:text-white/70">
-            Write your own animation…
-          </button>
+          <p className="col-span-2 text-white/30 text-[10px] font-mono">None yet: pick ready-made ones below, or + NEW to write your own.</p>
         )}
+      </div>
+      {/* Ready-made animations (the 📚 library): one click adds it to the show and puts it on the timeline (or into the selected clip) */}
+      <div className="flex items-center justify-between">
+        <p className={label}>READY-MADE · {LIBRARY.length}</p>
+        <button onClick={() => useAnimationsDialog.getState().show()} className="text-purple-300/80 hover:text-purple-200 text-[10px] font-mono mb-1" title="Preview every ready-made animation on all the dancers">📚 PREVIEW ALL</button>
+      </div>
+      <div className="grid grid-cols-5 gap-1 mb-1" role="tablist" aria-label="Ready-made animation groups">
+        {LIBRARY_KINDS.map((k) => (
+          <button key={k.id} role="tab" aria-selected={readyKind === k.id} onClick={() => setReadyKind(k.id)} title={k.help}
+            className={`py-1 rounded-md border text-[10px] truncate ${readyKind === k.id ? 'bg-purple-500/25 border-purple-500/50 text-purple-100' : 'bg-black/30 border-white/10 text-white/50 hover:text-white'}`}>
+            {k.short}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1 mb-4 max-h-56 overflow-y-auto" aria-label="Ready-made animations">
+        {LIBRARY.filter((a) => a.kind === readyKind).map((a) => {
+          const have = project.animations?.find((x) => x.name.toLowerCase() === a.name.toLowerCase())
+          const short = shortAnimName(a.name)
+          return (
+            <button
+              key={a.name}
+              onClick={() => {
+                const id = have?.id ?? addAnimation(a.name, a.code)
+                if (!id) return
+                if (clip) change({ effect: 'custom', anim: id })
+                else addClip(selectedTrack, timeMs, 'custom', id)
+              }}
+              title={`${a.code.split('\n')[0].replace(/^\/\/\s*/, '')}\n${clip ? 'Click: change the selected clip to it' : 'Click: add it at the playhead'}`}
+              className={`py-1.5 px-1.5 rounded-md border text-[11px] truncate text-left transition-all ${
+                clip?.effect === 'custom' && have && clip.anim === have.id
+                  ? 'bg-purple-500/30 border-purple-500/60 text-purple-100'
+                  : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {LIBRARY_KINDS.find((k) => k.id === readyKind)!.short.split(' ')[0]} {short}
+            </button>
+          )
+        })}
       </div>
       {clip && (
         <button onClick={() => addClip(selectedTrack, timeMs, clip.effect, clip.anim)} className="w-full mb-4 py-1.5 rounded-md bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[11px] hover:bg-blue-500/30">

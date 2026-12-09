@@ -9,8 +9,10 @@ import { hexToRgb } from '@/lib/show/render'
 import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
 import { confirmDialog } from '@/store/useConfirmStore'
+import AnimationLibrary from '@/components/timeline/AnimationLibrary'
+import { LIBRARY } from '@/lib/show/animation'
 
-/** Opens the Animations dialog from anywhere (toolbar, Inspector). editId: open that animation; 'new': start a new one. */
+/** Opens the Animations dialog from anywhere (toolbar, Inspector). editId: open that animation; 'new': start a new one; none: the 📚 library. */
 export const useAnimationsDialog = create<{ open: { editId: string | null } | null; show: (editId?: string | null) => void; close: () => void }>((set) => ({
   open: null,
   show: (editId = null) => set({ open: { editId } }),
@@ -33,12 +35,12 @@ export default function AnimationsDialog({ timeMs }: { timeMs: number }) {
   return <Dialog key={open.editId ?? 'new'} startId={open.editId} timeMs={timeMs} onClose={close} />
 }
 
-type Step = { kind: 'name' } | { kind: 'code'; id: string }
+type Step = { kind: 'library' } | { kind: 'name' } | { kind: 'code'; id: string }
 
 function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: number; onClose: () => void }) {
   const { project, selectedTrack, addAnimation, updateAnimation, deleteAnimation, addClip } = useShowStore()
   const anims = project.animations ?? []
-  const [step, setStep] = useState<Step>(() => (startId && anims.some((a) => a.id === startId) ? { kind: 'code', id: startId } : anims.length && !startId ? { kind: 'code', id: anims[0].id } : { kind: 'name' }))
+  const [step, setStep] = useState<Step>(() => (startId && anims.some((a) => a.id === startId) ? { kind: 'code', id: startId } : startId === 'new' ? { kind: 'name' } : { kind: 'library' }))
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -56,15 +58,22 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
           <button className={btnIdle} onClick={onClose}>Done</button>
         </div>
         <p className="text-white/40 text-[11px] mb-4">
-          Your own light effects. Give the animation a name, write its code, then add it to the timeline like any other effect.
-          The same code plays on the stage preview and on the ESP32 costume.
+          Light effects for the costumes. Pick a ready-made one from the 📚 Library, or give a new one a name and write its code; then add it to
+          the timeline like any other effect. The same code plays on the stage preview and on the ESP32 costume.
         </p>
 
         <div className="flex gap-4 flex-1 min-h-0">
           {/* The show's animations */}
           <div className="w-40 lg:w-52 shrink-0 flex flex-col gap-1 overflow-y-auto">
             <button
-              className={`${btnMain} w-full text-left mb-2`}
+              className={`${step.kind === 'library' ? btnMain : btnIdle} w-full text-left`}
+              onClick={() => setStep({ kind: 'library' })}
+              title="Ready-made animations, cyberpunk and multi-costume ones too: preview them on every dancer, add them in one click"
+            >
+              📚 Library <span className="text-white/40">{LIBRARY.length}</span>
+            </button>
+            <button
+              className={`${step.kind === 'name' ? btnMain : btnIdle} w-full text-left mb-2`}
               onClick={() => setStep({ kind: 'name' })}
               disabled={anims.length >= MAX_ANIMATIONS}
               title={anims.length >= MAX_ANIMATIONS ? `A show can have up to ${MAX_ANIMATIONS} animations` : 'Name a new animation, then write its code'}
@@ -87,11 +96,14 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
                 </button>
               )
             })}
-            {!anims.length && <p className="text-white/30 text-[11px] font-mono px-1">No animations yet.</p>}
+            <p className={`${label} mt-1 px-1`}>THIS SHOW&apos;S ANIMATIONS</p>
+            {!anims.length && <p className="text-white/30 text-[11px] font-mono px-1">None yet: add some from the 📚 Library.</p>}
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col">
-            {step.kind === 'name' ? (
+            {step.kind === 'library' ? (
+              <AnimationLibrary timeMs={timeMs} onOpen={(id) => setStep({ kind: 'code', id })} onAdded={onClose} />
+            ) : step.kind === 'name' ? (
               <NameStep
                 taken={anims.map((a) => a.name.toLowerCase())}
                 onNext={(name, code) => {
@@ -117,7 +129,7 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
                   }))) return
                   deleteAnimation(step.id)
                   const rest = anims.filter((a) => a.id !== step.id)
-                  setStep(rest.length ? { kind: 'code', id: rest[0].id } : { kind: 'name' })
+                  setStep(rest.length ? { kind: 'code', id: rest[0].id } : { kind: 'library' })
                 }}
               />
             )}

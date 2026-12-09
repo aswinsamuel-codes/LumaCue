@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FlashEvent, FlasherStatus } from '@/lib/flash/flasher'
 import { readZip } from '@/lib/zip'
 import { firmwareFromZip, type FirmwareFile } from '@/lib/flash/firmware-file'
+import { useCostumeStore } from '@/store/useCostumeStore'
+import { sameHotspot } from '@/lib/show/hotspot'
 
 /**
  * Flash the costume on USB straight from the firmware dialog: pick the board's
@@ -27,6 +29,8 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
   const [picked, setPicked] = useState<(FirmwareFile & { fileName: string }) | null>(null)
   const [pickError, setPickError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const link = useCostumeStore((s) => s.link)
+  const wifiSsid = useCostumeStore((s) => s.wifiSsid)
   const alive = useRef(true)
   // Set again on mount: React's development mode mounts, unmounts and mounts again.
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -144,6 +148,13 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
         <p className="mt-1 text-white/45 font-mono">
           Dancer {picked.dancerId} · {picked.segments.length} segments · {picked.leds} LEDs: {picked.segments.map((z) => `${z.name} ${z.leds} @ GPIO ${z.pin}`).join(' · ')}
           {picked.dancerId !== dancer + 1 && <span className="text-yellow-300/90"> ⚠ This file is for Dancer {picked.dancerId}, not Dancer {dancer + 1}. The board becomes Dancer {picked.dancerId}.</span>}
+          <span className="block">
+            {picked.link === 'espnow'
+              ? <span className="text-yellow-300/90">⚠ No hotspot in this file (ESP-NOW): the costume only works with a base station ESP32.{link === 'wifi' && ' Use ⚡ Flash Dancer above instead to put the show hotspot in.'}</span>
+              : link === 'wifi' && wifiSsid.trim() && !sameHotspot(picked.ssid, wifiSsid)
+                ? <span className="text-yellow-300/90">⚠ This file joins “{picked.ssid}”, not the show hotspot “{wifiSsid.trim()}”. Use ⚡ Flash Dancer above to put the show hotspot in.</span>
+                : <span className="text-white/45">📶 Joins “{picked.ssid}”</span>}
+          </span>
           <span className="block text-white/30">It is flashed exactly as downloaded, with the show and Wi-Fi it was made with.</span>
         </p>
       )}

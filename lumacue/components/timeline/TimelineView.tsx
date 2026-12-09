@@ -428,7 +428,7 @@ export default function TimelineView({ active }: { active: boolean }) {
               </div>
             </div>
 
-            {arduino.board === 'esp32' && <HotspotSettings withMode />}
+            {arduino.board === 'esp32' && <HotspotSettings advanced />}
 
             <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-3 mb-3 flex items-center gap-3">
               <button className={`${btn} bg-purple-500/30 border-purple-500/60 text-purple-100 hover:bg-purple-500/40 text-xs px-4 py-2`} onClick={() => void downloadFirmware(false)} disabled={arduino.busy || !!downloadBlocked} title={downloadBlocked ?? undefined}>
