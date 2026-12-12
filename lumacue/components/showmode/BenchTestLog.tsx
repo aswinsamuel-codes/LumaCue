@@ -4,6 +4,7 @@ import { BENCH_TESTS, benchResultsMarkdown } from '@/lib/show/bench-tests'
 import type { BenchResultStatus } from '@/lib/show/bench-tests'
 import { useBenchLogStore } from '@/store/useBenchLogStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { useEscape } from '@/lib/ui/use-escape'
 
 const input = 'bg-black/40 border border-white/10 rounded px-1.5 py-1 text-white text-[11px] placeholder:text-white/20 focus:outline-none focus:border-purple-500/50'
 const btn = 'px-2.5 py-1.5 rounded-md border text-[11px] font-mono transition-all'
@@ -14,6 +15,7 @@ const btnIdle = `${btn} bg-white/5 border-white/10 text-white/60 hover:bg-white/
  * then copy the filled-in Results table into firmware/bench_sync_test/README.md.
  */
 export default function BenchTestLog({ onClose }: { onClose: () => void }) {
+  useEscape(onClose)
   const { results, setResult, clearStatus } = useBenchLogStore()
   const { baseDriftMs, baseDriftPpm, musicSync } = useCostumeStore()
   const [copied, setCopied] = useState<'' | 'ok' | 'failed'>('')
@@ -38,7 +40,7 @@ export default function BenchTestLog({ onClose }: { onClose: () => void }) {
   const driftReading = baseDriftMs === null ? null : musicSync ? `sync on: ${baseDriftMs > 0 ? '+' : ''}${baseDriftMs} ms` : `sync off: ${baseDriftPpm ?? '?'} ppm (${baseDriftMs > 0 ? '+' : ''}${baseDriftMs} ms)`
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={onClose}>
       <div className="w-full max-w-4xl max-h-full overflow-y-auto rounded-xl border border-white/10 bg-[#0f0f0f] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1 gap-3">
           <h4 className="text-white font-semibold">Bench test log</h4>
@@ -50,7 +52,7 @@ export default function BenchTestLog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p className="text-white/40 text-[11px] mb-3">
-          Procedures: <code>firmware/bench_sync_test/README.md</code> §4{showEsp32 ? ' and firmware/esp32/README.md' : ''}. Kept in this browser; <b>Copy results table</b> and paste it over §5 Results in the README.
+          Procedures: <code>firmware/bench_sync_test/README.md</code> §4{showEsp32 ? ' and firmware/esp32/README.md' : ''}. Kept in LumaCue’s database on this computer; <b>Copy results table</b> and paste it over §5 Results in the README.
         </p>
         <table className="w-full text-[11px]">
           <thead>

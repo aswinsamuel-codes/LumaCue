@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "tsc --noEmit && eslint . && vitest run",
+    "release": "node scripts/release.cjs",
     "build:standalone": "next build && node desktop/prepare-standalone.cjs"
   },
   "dependencies": {

@@ -316,7 +316,7 @@ export default function LoginPage() {
               )}
             </div>
             <p className="text-white/25 text-[11px] text-center">
-              Codes are saved in this browser only. Chrome, Safari and the desktop app each keep their own people.
+              People and codes are saved in LumaCue’s database on this computer: Safari, Chrome and the desktop app all see the same ones.
             </p>
           </motion.form>
         )}

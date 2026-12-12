@@ -322,7 +322,7 @@ export function parseShowProject(x: unknown): ParseResult {
   let costume: SavedCostume | undefined
   if (raw.costume !== undefined) {
     costume = parseCostume(raw.costume) ?? undefined
-    if (!costume) warnings.push("The costume setup saved in the file couldn't be read; keeping this browser's")
+    if (!costume) warnings.push("The costume setup saved in the file couldn't be read; keeping the current one")
   }
 
   return {

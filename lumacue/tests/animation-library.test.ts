@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { animsBlock, checkAnimation, compileAnimation, LIBRARY, MAX_ANIMATIONS, MAX_NAME_LENGTH, type AnimInput } from '@/lib/show/animation'
+import { animsBlock, checkAnimation, compileAnimation, isLineWide, LIBRARY, MAX_ANIMATIONS, MAX_NAME_LENGTH, type AnimInput } from '@/lib/show/animation'
 import { CYBER_EXAMPLES } from '@/lib/show/cyber-animations'
 
 const run = (code: string, over: Partial<AnimInput>) => {
@@ -61,5 +61,20 @@ describe('the animations library', () => {
     }
     for (const a of LIBRARY.filter((x) => x.kind === 'calm')) expect(jump(a.code, 20), a.name).toBeLessThan(30)
     for (const a of LIBRARY.filter((x) => x.kind === 'energy')) expect(jump(a.code, 60), a.name).toBeGreaterThan(80)
+  })
+})
+
+describe('where an animation goes on the timeline', () => {
+  it('one that uses the dancer number plays across the line: All costumes track', () => {
+    expect(isLineWide('float p = dancer / dancers;\nr = p;')).toBe(true)
+    expect(isLineWide('r = dancer == 0 ? 1 : 0;')).toBe(true)
+  })
+  it('one that looks the same on every costume stays on the selected track (comments do not count)', () => {
+    expect(isLineWide('// every dancer the same\nr = sin(t);')).toBe(false)
+  })
+  it('the library has both kinds, and every split / stage one is line-wide', () => {
+    expect(LIBRARY.some((a) => isLineWide(a.code))).toBe(true)
+    expect(LIBRARY.some((a) => !isLineWide(a.code))).toBe(true)
+    for (const a of LIBRARY.filter((x) => x.kind === 'stage' || /^Cyber: (split|merge)/.test(x.name))) expect(isLineWide(a.code), a.name).toBe(true)
   })
 })

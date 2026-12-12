@@ -198,7 +198,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
         >
           {view3d ? '3D' : '2D'}
         </button>
-        <p className="absolute bottom-2 left-3 text-white/25 text-[10px] font-mono">
+        <p className="absolute top-3 left-3 right-44 z-10 truncate text-white/25 text-[10px] font-mono pointer-events-none">
           Simulation of &quot;{project.name}&quot; · dark until START
         </p>
       </div>
@@ -207,8 +207,8 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
       <div className="w-80 shrink-0 flex flex-col gap-3 overflow-y-auto">
         {/* Base station link */}
         <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex items-center gap-2 min-w-[7rem] flex-1">
               <div className={`w-2 h-2 rounded-full shrink-0 ${baseConnected ? 'bg-green-400' : 'bg-red-400'}`} />
               <div className="min-w-0">
                 <p className="text-white text-sm font-semibold">Base station</p>
@@ -356,7 +356,7 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
               </div>
             ))}
           </div>
-          <p className="text-white/25 text-[10px] font-mono mt-2">Based on downloads from Show Studio in this browser; it can&apos;t see what is actually on the boards.</p>
+          <p className="text-white/25 text-[10px] font-mono mt-2">Based on firmware made in Show Studio on this computer; it can&apos;t see what is actually on the boards.</p>
         </div>
 
         <p className="text-white/25 text-[10px] font-mono leading-relaxed px-1">

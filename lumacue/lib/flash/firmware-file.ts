@@ -53,3 +53,36 @@ export function firmwareFromZip(entries: ZipEntry[]): FirmwareFile | { error: st
     ssid,
   }
 }
+
+type Zone = { id: string; name: string; leds: number; placement: import('@/lib/show/body').Placement; pin?: number; paths?: import('@/lib/show/body').StripPath[] }
+
+/**
+ * How to take the LED counts and pins of a picked firmware into the show's costume setup.
+ * - 'dancer': the show has the same number of segments, so they become that dancer's own counts and pins.
+ * - 'layout': the file has a different set of segments, so the costume layout is replaced by the file's
+ *   (for every dancer). A template whose first segments have the same LED counts lends its body shapes
+ *   (suit 1 traced from the sketch); otherwise the segments are drawn later in Sketch → Twin.
+ */
+export function costumeFromFirmware(
+  fw: Pick<FirmwareFile, 'segments'>,
+  current: { id: string }[],
+  templates: { zones: Zone[] }[],
+): { mode: 'dancer'; patches: { zoneId: string; leds: number; pin: number }[] } | { mode: 'layout'; zones: Zone[] } {
+  const segs = fw.segments
+  if (current.length === segs.length) {
+    return { mode: 'dancer', patches: current.map((z, i) => ({ zoneId: z.id, leds: segs[i].leds, pin: segs[i].pin })) }
+  }
+  const shape = templates.find((t) => t.zones.length >= segs.length && segs.every((s, i) => t.zones[i].leds === s.leds))
+  const zones = segs.map((s, i): Zone => {
+    const from = shape?.zones[i]
+    return {
+      id: from?.id ?? String.fromCharCode(97 + i),
+      name: s.name,
+      leds: s.leds,
+      pin: s.pin,
+      placement: from?.placement ?? 'custom',
+      ...(from?.paths ? { paths: from.paths.map((p) => ({ ...p, points: p.points.map((q) => ({ ...q })) })) } : {}),
+    }
+  })
+  return { mode: 'layout', zones }
+}

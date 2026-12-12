@@ -138,6 +138,13 @@ export const LIBRARY_KINDS: { id: LibraryKind; label: string; short: string; hel
 /** The library name without its group prefix (Cyber:, Stage:, Energy:, Calm:). */
 export const shortAnimName = (name: string) => name.replace(/^(Cyber|Stage|Energy|Calm): /, '')
 
+/**
+ * An animation that plays across the whole line: its code uses the dancer number, so each
+ * dancer lights their own part of it. It belongs on the All costumes track: on one dancer's
+ * track only that dancer would play their part and the rest of the line would stay dark.
+ */
+export const isLineWide = (code: string) => /\bdancers?\b/.test(code.replace(/\/\/[^\n]*/g, ''))
+
 /** Every ready-made animation, for the Animations library. */
 export const LIBRARY: { name: string; code: string; kind: LibraryKind }[] = EXAMPLES.map((e) => ({
   ...e,
