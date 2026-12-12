@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compiles every Arduino sketch under firmware/ (a folder whose .ino has the folder's name).
-# ESP32 sketches (they include esp_now.h) build for "ESP32 Dev Module"; the rest for the
+# ESP32 sketches (under firmware/esp32/, or including esp_now.h) build for "ESP32 Dev Module"; the rest for the
 # Arduino Nano (old bootloader). The bench costume also builds in WS2812B strip mode.
 # Ready-to-flash files go to build/out/<path with / as __>/; a size table goes to the job summary.
 set -uo pipefail
@@ -15,7 +15,7 @@ failed=0
 compile() { # compile <sketch dir> <label>
   local dir="$1" label="$2" fqbn board
   local ino="$dir/$(basename "$dir").ino"
-  if grep -q 'esp_now.h' "$ino"; then fqbn="esp32:esp32:esp32"; board="ESP32"; else fqbn="arduino:avr:nano:cpu=atmega328old"; board="Nano"; fi
+  if grep -q 'esp_now.h' "$ino" || [[ "$dir" == firmware/esp32/* ]]; then fqbn="esp32:esp32:esp32"; board="ESP32"; else fqbn="arduino:avr:nano:cpu=atmega328old"; board="Nano"; fi
   local dest="$OUT/${label//\//__}"
   local log="build/tmp/${label//\//__}.log"
   echo "::group::$label ($board)"

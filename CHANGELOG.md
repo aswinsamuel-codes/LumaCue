@@ -11,9 +11,10 @@ All notable changes to LumaCue. Versions follow [Semantic Versioning](https://se
 - **`npm run release`**: bumps the version, tags and pushes; GitHub then builds and **publishes** the Windows, macOS and Linux installers (they used to wait as a draft). The desktop app now always opens on `127.0.0.1:47321` (a free port if that one is taken).
 - **⤓ Use its LED counts and pins** next to a picked firmware zip: copies the file's segment names, LED counts and GPIO pins into Costume setup (as that dancer's own values, or as the costume layout when the file has different segments).
 - `firmware/esp32/segment_test` (each suit 1 segment in turn) and `firmware/esp32/strip_demo` (colours and animations on every suit pin, looping) for bench checks without the app.
-- `firmware/esp32/SUIT-1-WIRING.md`: Suit 1 segments, LED counts, pins, power notes and what was tested on real hardware. `docs/VICTUS-SETUP-PROMPT.md`: a prompt for setting LumaCue up from scratch on a new Windows laptop.
+- `firmware/esp32/SUIT-1-WIRING.md`: Suit 1 segments, LED counts, pins, power notes and what was tested on real hardware. `docs/VICTUS-SETUP-PROMPT.md`: a prompt for setting LumaCue up from scratch on a new Windows laptop. `docs/DANCER-1-SETUP-PROMPT.md`: a prompt that sets up Suit 1 (segments, pins, digital twin) on another laptop.
 
 ### Fixed
+- The Suit 1 song show file (`shows/suit1-song/suit1-song-show.lumacue.json`) had the Belt on GPIO 14; it is wired to GPIO 13.
 - **Line-wide animations go on the All costumes track.** Ready-made (or your own) animations that use the dancer number, such as split apart, merge into one and the stage ones, were added to the selected dancer's track, so only that dancer lit their part of it. Ones that look the same on every costume still go on the selected track.
 - **Shortcuts no longer reach the show behind a dialog:** Delete, ⌘Z and Space did their timeline action (delete the selected clip, undo) while a dialog was open on top.
 - **Costume firmware dialog:** its top (dancer and board pickers) could be pushed off-screen on smaller windows and couldn't be scrolled to; it now scrolls and Escape closes it. Escape also closes Sections, Auto cues and the bench test log. Renamed from "Export to bench costume firmware".

@@ -44,7 +44,7 @@ When done, give me a short report: versions installed, test totals, whether the 
 ## After setup: suits on this laptop
 
 1. Create your admin on the first start.
-2. Show Studio → Costume setup → **ALL DANCERS** → apply **"Suit 1 (from the sketch) · 10 segments"** (the segments and pins in `firmware/esp32/SUIT-1-WIRING.md`).
+2. Show Studio → Costume setup → **ALL DANCERS** → apply **"Suit 1 (from the sketch) · 10 segments"** (the segments and pins in `firmware/esp32/SUIT-1-WIRING.md`). Or let an agent do it and check it for you: [DANCER-1-SETUP-PROMPT.md](DANCER-1-SETUP-PROMPT.md).
 3. Show Mode → set the show hotspot name and password (typed by you, kept only in this laptop's database).
 4. Costume firmware → flash each dancer's ESP32 from the app.
 
