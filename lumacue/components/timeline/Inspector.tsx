@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { SPREAD_ORDERS } from '@/lib/show/spread'
 import type { SpreadOrder } from '@/lib/show/spread'
 import { useCostumeStore } from '@/store/useCostumeStore'
-import { LIBRARY, LIBRARY_KINDS, shortAnimName, type LibraryKind } from '@/lib/show/animation'
+import { LIBRARY, LIBRARY_KINDS, isLineWide, shortAnimName, type LibraryKind } from '@/lib/show/animation'
 
 const SWATCHES = ['#FFFFFF', '#FF0033', '#FF6B00', '#FFD000', '#00FF66', '#00E5FF', '#2563EB', '#7C3AED', '#FF00CC', '#000000']
 
@@ -97,7 +97,7 @@ export default function Inspector({ timeMs, audioLoaded }: { timeMs: number; aud
                 const id = have?.id ?? addAnimation(a.name, a.code)
                 if (!id) return
                 if (clip) change({ effect: 'custom', anim: id })
-                else addClip(selectedTrack, timeMs, 'custom', id)
+                else addClip(isLineWide(a.code) ? ALL_DANCERS : selectedTrack, timeMs, 'custom', id)
               }}
               title={`${a.code.split('\n')[0].replace(/^\/\/\s*/, '')}\n${clip ? 'Click: change the selected clip to it' : 'Click: add it at the playhead'}`}
               className={`py-1.5 px-1.5 rounded-md border text-[11px] truncate text-left transition-all ${

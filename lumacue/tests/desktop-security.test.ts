@@ -59,7 +59,8 @@ describe('desktop security policy', () => {
 
   it('main process binds the server to loopback and never enables Node in pages', () => {
     const main = readFileSync(path.join(__dirname, '..', 'desktop', 'main.cjs'), 'utf8')
-    expect(main).toMatch(/listen\(0, '127\.0\.0\.1'/)
+    expect(main).toMatch(/server\.listen\(p, '127\.0\.0\.1'/)
+    expect(main).not.toMatch(/0\.0\.0\.0/)
     expect(main).not.toMatch(/nodeIntegration:\s*true/)
     expect(main).not.toMatch(/contextIsolation:\s*false/)
     expect(main).not.toMatch(/webSecurity:\s*false/)

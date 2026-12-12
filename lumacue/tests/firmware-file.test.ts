@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { makeZip, readZip } from '@/lib/zip'
-import { firmwareFromZip } from '@/lib/flash/firmware-file'
+import { costumeFromFirmware, firmwareFromZip } from '@/lib/flash/firmware-file'
+import { COSTUME_TEMPLATES } from '@/lib/show/templates'
+import { SUIT1_TEMPLATE } from '@/lib/show/suit1-template'
 
 const INO = `#include "lumacue_protocol.h"
 const uint8_t     DANCER_ID     = 2;          // shown in Show Mode
@@ -59,5 +61,42 @@ describe('flash a firmware someone downloaded', () => {
     expect(noHeader).toEqual({ error: expect.stringMatching(/lumacue_protocol\.h/) })
     const other = firmwareFromZip(await readZip(await bytes(makeZip([{ path: 'costume/costume.ino', text: 'void setup(){}' }, { path: 'costume/lumacue_protocol.h', text: '' }]))))
     expect(other).toEqual({ error: expect.stringMatching(/doesn’t look like/) })
+  })
+})
+
+describe('use a downloaded firmware’s LED counts and pins in Costume setup', () => {
+  const suit1 = {
+    segments: [
+      ['Hat', 63, 16], ['Top left', 148, 18], ['Top right', 146, 17], ['Belt', 58, 13],
+      ['Pants left', 106, 19], ['Pants right', 105, 23], ['Shoe left', 34, 27], ['Shoe right', 36, 12],
+    ].map(([name, leds, pin]) => ({ name: name as string, leds: leds as number, pin: pin as number })),
+  }
+
+  it('same number of segments: they become that dancer’s own counts and pins', () => {
+    const current = suit1.segments.map((_, i) => ({ id: String.fromCharCode(97 + i) }))
+    const plan = costumeFromFirmware(suit1, current, COSTUME_TEMPLATES)
+    expect(plan.mode).toBe('dancer')
+    if (plan.mode !== 'dancer') return
+    expect(plan.patches[3]).toEqual({ zoneId: 'd', leds: 58, pin: 13 })
+  })
+
+  it('a different layout (the 6-segment default) is replaced by the file’s 8 segments, shaped like suit 1', () => {
+    const plan = costumeFromFirmware(suit1, [1, 2, 3, 4, 5, 6].map((i) => ({ id: `z${i}` })), COSTUME_TEMPLATES)
+    expect(plan.mode).toBe('layout')
+    if (plan.mode !== 'layout') return
+    expect(plan.zones.map((z) => [z.name, z.leds, z.pin])).toEqual(suit1.segments.map((s) => [s.name, s.leds, s.pin]))
+    expect(plan.zones.length).toBe(8) // no gloves: exactly what the file drives
+    expect(plan.zones[0].paths).toEqual(SUIT1_TEMPLATE.zones[0].paths) // the traced suit shapes
+    expect(plan.zones[0].paths).not.toBe(SUIT1_TEMPLATE.zones[0].paths) // copies, the template stays untouched
+  })
+
+  it('a layout no template knows still comes in, to draw in Sketch → Twin', async () => {
+    const zip = await bytes(makeZip([{ path: 'x/costume/costume.ino', text: INO }, { path: 'x/costume/lumacue_protocol.h', text: '' }]))
+    const fw = firmwareFromZip(await readZip(zip))
+    if ('error' in fw) throw new Error(fw.error)
+    const plan = costumeFromFirmware(fw, [{ id: 'a' }], COSTUME_TEMPLATES)
+    expect(plan.mode).toBe('layout')
+    if (plan.mode !== 'layout') return
+    expect(plan.zones.map((z) => [z.name, z.leds, z.pin, z.placement])).toEqual([['Hat', 63, 16, 'custom'], ['Body left', 148, 18, 'custom'], ['Shoe left', 34, 27, 'custom']])
   })
 })

@@ -158,8 +158,10 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     const f = frame.current
     const dancers = view === 'single' ? [Math.min(focusDancer, project.dancers - 1)] : Array.from({ length: project.dancers }, (_, i) => i)
     const { cols, rows } = grid(dancers.length, view)
+    // The stage toolbar floats over the top of the canvas; the captions sit along the bottom.
+    const TOP = 40, BOTTOM = bench ? 30 : 16
     const cellW = size.w / cols
-    const cellH = size.h / rows
+    const cellH = Math.max(60, size.h - TOP - BOTTOM) / rows
     const s = Math.min(cellW / 115, (cellH - 22) / 205)
     let peak = 0
 
@@ -173,7 +175,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
       peak = Math.max(peak, mA)
 
       const cx = (k % cols) * cellW + cellW / 2
-      const top = Math.floor(k / cols) * cellH + 6
+      const top = TOP + Math.floor(k / cols) * cellH
 
       ctx.save()
       ctx.translate(cx - 50 * s, top)
@@ -235,7 +237,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     ctx.textAlign = 'left'
     ctx.font = '10px ui-monospace, monospace'
     ctx.fillStyle = peak > CURRENT_LIMIT_MA ? '#f87171' : 'rgba(255,255,255,0.35)'
-    ctx.fillText(`${ledRange[0] === ledRange[1] ? ledRange[0] : `${ledRange[0]}–${ledRange[1]}`} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, 16)
+    ctx.fillText(`${ledRange[0] === ledRange[1] ? ledRange[0] : `${ledRange[0]}–${ledRange[1]}`} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, bench ? size.h - 20 : size.h - 6)
     if (bench) {
       // Counts of the dancer in focus (they can differ per dancer).
       const fd = Math.max(0, Math.min(focusDancer, project.dancers - 1))

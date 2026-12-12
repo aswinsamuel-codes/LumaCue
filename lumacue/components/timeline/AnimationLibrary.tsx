@@ -1,8 +1,8 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { compileAnimation, LIBRARY, LIBRARY_KINDS, MAX_ANIMATIONS, shortAnimName, type AnimInput, type LibraryKind } from '@/lib/show/animation'
+import { compileAnimation, LIBRARY, LIBRARY_KINDS, MAX_ANIMATIONS, isLineWide, shortAnimName, type AnimInput, type LibraryKind } from '@/lib/show/animation'
 import { buildLayout, type CostumeLayout } from '@/lib/show/body'
-import { trackLabel, zonesForDancer } from '@/lib/show/model'
+import { ALL_DANCERS, trackLabel, zonesForDancer } from '@/lib/show/model'
 import { hexToRgb } from '@/lib/show/render'
 import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
@@ -35,6 +35,7 @@ export default function AnimationLibrary({ timeMs, onOpen, onAdded }: {
   const missing = items.filter((a) => !inShow(a.name))
 
   const ensure = () => added?.id ?? addAnimation(item.name, item.code)
+  const track = isLineWide(item.code) ? ALL_DANCERS : selectedTrack
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -68,9 +69,9 @@ export default function AnimationLibrary({ timeMs, onOpen, onAdded }: {
           </div>
           <div className="flex flex-wrap gap-1.5 [&>button]:whitespace-nowrap">
             <button className={btnMain} disabled={!added && room <= 0}
-              title={`Adds a clip of it to ${trackLabel(selectedTrack)} at the playhead (and the animation to this show)`}
-              onClick={() => { const id = ensure(); if (id) { addClip(selectedTrack, timeMs, 'custom', id); onAdded() } }}>
-              + Add to timeline · {trackLabel(selectedTrack)} @ {(timeMs / 1000).toFixed(1)} s
+              title={`Adds a clip of it to ${trackLabel(track)} at the playhead (and the animation to this show)${track !== selectedTrack ? ': it plays across the whole line' : ''}`}
+              onClick={() => { const id = ensure(); if (id) { addClip(track, timeMs, 'custom', id); onAdded() } }}>
+              + Add to timeline · {trackLabel(track)} @ {(timeMs / 1000).toFixed(1)} s
             </button>
             {added
               ? <button className={btnIdle} onClick={() => onOpen(added.id)}>✓ In this show · open its code</button>

@@ -95,6 +95,21 @@ interface Props {
   dark?: boolean
 }
 
+/**
+ * Point the camera at the whole line of dancers: far enough back for the 1.9 m figure
+ * (hat and the toolbar band included) and for the full width at this stage's shape.
+ */
+function frameLine(t: { camera: THREE.PerspectiveCamera; controls: OrbitControls; scene: THREE.Scene; lineWidth: number }) {
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(t.camera.fov / 2))
+  const dist = Math.max(3.4, (t.lineWidth / 2 + 0.8) / (tanHalf * Math.max(0.2, t.camera.aspect)))
+  t.controls.maxDistance = Math.max(14, dist * 1.6) // room to zoom out past the fit
+  // The fog darkens the stage behind the dancers, not the dancers (it moves with the camera).
+  if (t.scene.fog instanceof THREE.Fog) { t.scene.fog.near = dist * 1.6; t.scene.fog.far = dist * 1.6 + 12 }
+  t.camera.position.set(0, 1.6, dist)
+  t.controls.target.set(0, 1.15, 0)
+  t.controls.update()
+}
+
 export default function Stage3D({ project, layout, timeMs, view, focusDancer, dark = false }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const three = useRef<{
@@ -106,6 +121,8 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
     leds: THREE.InstancedMesh | null
     bodies: THREE.Group
     draw: () => void
+    /** Width of the line of dancers in metres, for framing. */
+    lineWidth: number
   } | null>(null)
   const frame = useRef(new Float32Array(0))
   const dancers = useMemo(
@@ -136,9 +153,9 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
     grid.position.y = 0.001
     scene.add(grid)
 
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 50)
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 80)
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, 1, 0)
+    controls.target.set(0, 1.15, 0)
     controls.enableDamping = false
     controls.maxPolarAngle = Math.PI * 0.495 // stay above the floor
     controls.minDistance = 0.8
@@ -160,11 +177,12 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
       composer.setSize(w, h)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
+      if (three.current) frameLine(three.current)
       draw()
     }
     const ro = new ResizeObserver(resize)
     ro.observe(el)
-    three.current = { renderer, composer, camera, controls, scene, leds: null, bodies, draw }
+    three.current = { renderer, composer, camera, controls, scene, leds: null, bodies, draw, lineWidth: 1 }
     resize()
 
     return () => {
@@ -209,12 +227,8 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
     t.scene.add(leds)
     t.leds = leds
 
-    // Frame the whole line of dancers.
-    const width = (dancers.length - 1) * SPACING + 1
-    const dist = Math.max(2.6, width * 0.8)
-    t.camera.position.set(0, 1.5, dist)
-    t.controls.target.set(0, 1, 0)
-    t.controls.update()
+    t.lineWidth = (dancers.length - 1) * SPACING + 1
+    frameLine(t)
     t.draw()
   }, [dancers, layout])
 

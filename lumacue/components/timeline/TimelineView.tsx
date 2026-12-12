@@ -63,6 +63,13 @@ export default function TimelineView({ active }: { active: boolean }) {
   const firmwareToUpdate = useFirmwareStatus().toUpdate
   // board 'esp32' always has output 'strip' (the ESP32 costume drives a strip only).
   const [arduino, setArduino] = useState<{ dancer: number; output: LedOutput; board: Board; error?: string; busy?: boolean } | null>(null)
+  // Escape closes the firmware dialog (not while it is busy building or flashing).
+  useEffect(() => {
+    if (!arduino || arduino.busy) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setArduino(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [arduino])
   // Costume setup dialog: shared (dancer null) or one dancer's own LED counts and pins.
   const [setup, setSetup] = useState<{ dancer: number | null } | null>(null)
   const [addDancer, setAddDancer] = useState(false)
@@ -81,8 +88,10 @@ export default function TimelineView({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement
-      if (el.closest('input, textarea, select')) return
+      const el = e.target
+      if (el instanceof Element && el.closest('input, textarea, select, [contenteditable="true"]')) return
+      // A dialog is open on top: its keys are its own (Delete or ⌘Z must not change the show behind it).
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return
       const mod = e.ctrlKey || e.metaKey
       if (e.code === 'Space') { e.preventDefault(); if (pb.playing) pb.pause(); else pb.play() }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedClipId) { e.preventDefault(); deleteClip(selectedClipId) }
@@ -122,12 +131,16 @@ export default function TimelineView({ active }: { active: boolean }) {
   }
 
   const exportJson = () => {
-    downloadBlob(new Blob([showFileJson(project, { zones, brightness, perDancer })], { type: 'application/json' }), `${safeFileName(project.name)}.lumacue.json`)
+    const name = `${safeFileName(project.name)}.lumacue.json`
+    downloadBlob(new Blob([showFileJson(project, { zones, brightness, perDancer })], { type: 'application/json' }), name)
+    addLog('INFO', `Show · saved ${name} (your browser's downloads)`)
   }
 
   // Printable list of what happens when, for rehearsals (opens in Excel / Sheets).
   const exportCueSheet = () => {
-    downloadBlob(new Blob(['\uFEFF' + cueSheetCsv(project, zones)], { type: 'text/csv;charset=utf-8' }), `${safeFileName(project.name)}_cue_sheet.csv`)
+    const name = `${safeFileName(project.name)}_cue_sheet.csv`
+    downloadBlob(new Blob(['\uFEFF' + cueSheetCsv(project, zones)], { type: 'text/csv;charset=utf-8' }), name)
+    addLog('INFO', `Show · cue sheet saved: ${name} (your browser's downloads)`)
   }
 
   const importJson = async (file: File) => {
@@ -225,7 +238,7 @@ export default function TimelineView({ active }: { active: boolean }) {
             />
           )}
           {videoOpen && <RehearsalVideo timeMs={pb.timeMs} playing={pb.playing} onClose={() => setVideoOpen(false)} />}
-          <div className="absolute top-2 right-2 flex gap-1">
+          <div className="absolute top-2 right-2 flex gap-1 max-w-[calc(100%-1rem)] overflow-x-auto [scrollbar-width:none] [&>button]:whitespace-nowrap [&>button]:shrink-0">
             <button className={view === 'all' ? btnOn : btnIdle} onClick={() => setView('all')}>All dancers</button>
             <button className={view === 'single' ? btnOn : btnIdle} onClick={() => setView('single')}>Dancer {focusDancer + 1}</button>
             <button
@@ -403,10 +416,10 @@ export default function TimelineView({ active }: { active: boolean }) {
 
       {/* Firmware export */}
       {arduino && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setArduino(null)}>
-          <div className="w-full max-w-3xl rounded-xl border border-white/10 bg-[#0f0f0f] p-5" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label="Costume firmware" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 backdrop-blur-sm p-4" onClick={() => { if (!arduino.busy) setArduino(null) }}>
+          <div className="my-auto w-full max-w-3xl rounded-xl border border-white/10 bg-[#0f0f0f] p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3 gap-3">
-              <h4 className="text-white font-semibold">Export to bench costume firmware</h4>
+              <h4 className="text-white font-semibold">Costume firmware</h4>
               <div className="flex gap-2">
                 <select value={arduino.dancer} onChange={(e) => setArduino({ ...arduino, dancer: Number(e.target.value) })} className="bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs" aria-label="Dancer">
                   {Array.from({ length: project.dancers }, (_, i) => <option key={i} value={i}>Dancer {i + 1}</option>)}

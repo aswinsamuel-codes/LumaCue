@@ -160,7 +160,7 @@ export default function TwinBuilder({ onClose }: { onClose: () => void }) {
   const back = usePicture ? design.back : undefined
 
   return createPortal(
-    <div className="fixed inset-0 z-[55] flex flex-col bg-[#0A0A0A]">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[55] flex flex-col bg-[#0A0A0A]">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-white/5 bg-black/40">
         <button type="button" onClick={() => { void leave() }} className={IDLE}>← Back</button>

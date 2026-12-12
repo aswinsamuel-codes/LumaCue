@@ -2760,7 +2760,7 @@
         "id": "d",
         "name": "Belt",
         "leds": 58,
-        "pin": 14,
+        "pin": 13,
         "placement": "custom",
         "paths": [
           {

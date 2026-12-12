@@ -10,7 +10,7 @@ import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
 import { confirmDialog } from '@/store/useConfirmStore'
 import AnimationLibrary from '@/components/timeline/AnimationLibrary'
-import { LIBRARY } from '@/lib/show/animation'
+import { isLineWide, LIBRARY } from '@/lib/show/animation'
 
 /** Opens the Animations dialog from anywhere (toolbar, Inspector). editId: open that animation; 'new': start a new one; none: the 📚 library. */
 export const useAnimationsDialog = create<{ open: { editId: string | null } | null; show: (editId?: string | null) => void; close: () => void }>((set) => ({
@@ -39,6 +39,11 @@ type Step = { kind: 'library' } | { kind: 'name' } | { kind: 'code'; id: string 
 
 function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: number; onClose: () => void }) {
   const { project, selectedTrack, addAnimation, updateAnimation, deleteAnimation, addClip } = useShowStore()
+  // An animation that uses the dancer number plays across the whole line: it goes on the All costumes track.
+  const codeTrack = (id: string) => {
+    const code = project.animations?.find((a) => a.id === id)?.code ?? ''
+    return isLineWide(code) ? ALL_DANCERS : selectedTrack
+  }
   const anims = project.animations ?? []
   const [step, setStep] = useState<Step>(() => (startId && anims.some((a) => a.id === startId) ? { kind: 'code', id: startId } : startId === 'new' ? { kind: 'name' } : { kind: 'library' }))
 
@@ -80,6 +85,8 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
             >
               + New animation
             </button>
+            <p className={`${label} mt-1 px-1`}>THIS SHOW&apos;S ANIMATIONS</p>
+            {!anims.length && <p className="text-white/30 text-[11px] font-mono px-1">None yet: add some from the 📚 Library.</p>}
             {anims.map((a) => {
               const bad = checkAnimation(a.code).problems.length > 0
               const on = step.kind === 'code' && step.id === a.id
@@ -96,8 +103,6 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
                 </button>
               )
             })}
-            <p className={`${label} mt-1 px-1`}>THIS SHOW&apos;S ANIMATIONS</p>
-            {!anims.length && <p className="text-white/30 text-[11px] font-mono px-1">None yet: add some from the 📚 Library.</p>}
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col">
@@ -116,9 +121,9 @@ function Dialog({ startId, timeMs, onClose }: { startId: string | null; timeMs: 
                 key={step.id}
                 id={step.id}
                 timeMs={timeMs}
-                trackText={trackLabel(selectedTrack)}
+                trackText={trackLabel(codeTrack(step.id))}
                 onSave={(patch) => updateAnimation(step.id, patch)}
-                onAdd={() => { addClip(selectedTrack, timeMs, 'custom', step.id); onClose() }}
+                onAdd={() => { addClip(codeTrack(step.id), timeMs, 'custom', step.id); onClose() }}
                 onDelete={async () => {
                   const n = uses(step.id)
                   const name = anims.find((a) => a.id === step.id)?.name ?? ''
