@@ -27,6 +27,7 @@ export default function AppHome() {
   const [tab, setTab] = useState<ShowTab>('band')
   const watchBaseStation = useCostumeStore((s) => s.watchBaseStation)
   const showLengthMs = useShowStore((s) => s.project.lengthMs)
+  const showMusic = useShowStore((s) => s.project.music)
   const peopleOpen = useSessionStore((s) => s.peopleOpen && s.user?.role === 'admin')
 
   // Start both hardware links after authentication. Each one reconnects on its own.
@@ -104,7 +105,7 @@ export default function AppHome() {
             <GlobalControlBar />
           </div>
           {/* Studio and Show Mode share one show clock and song */}
-          <ShowPlaybackProvider lengthMs={showLengthMs}>
+          <ShowPlaybackProvider lengthMs={showLengthMs} music={showMusic}>
             <div role="tabpanel" className={tab === 'studio' ? 'flex flex-col flex-1 min-h-0' : 'hidden'}>
               <TimelineView active={tab === 'studio'} />
             </div>

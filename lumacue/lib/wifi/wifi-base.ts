@@ -185,6 +185,11 @@ export class WifiBase {
     for (const c of this.costumes.values()) if (this.now() - c.lastSeen < this.o.offlineMs * 3) this.sendTo(c.ip, type, showMs())
   }
 
+  /** Tell one address where LumaCue is (a costume that just restarted, e.g. after a Wi-Fi update). */
+  discover(ip: string) {
+    this.sendTo(ip, PKT.DISCOVER, 0, false)
+  }
+
   private broadcastCopy(type: PacketType) {
     for (const addr of this.o.broadcast ?? subnetBroadcasts()) this.sendTo(addr, type, 0)
   }

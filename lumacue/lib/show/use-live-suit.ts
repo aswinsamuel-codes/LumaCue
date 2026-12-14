@@ -30,7 +30,8 @@ export function useLiveSuit(project: ShowProject, timeMs: number, playing: boole
   const online = useCostumeStore((s) => s.costumes.filter((c) => c.online && c.dancer >= 1 && c.dancer <= project.dancers).map((c) => c.dancer).join(','))
   const zones = useCostumeStore((s) => s.zones)
   const perDancer = useCostumeStore((s) => s.perDancer)
-  const layouts = useMemo(() => Array.from({ length: project.dancers }, (_, d) => buildLayout(zonesForDancer(zones, perDancer, d))), [project.dancers, zones, perDancer])
+  const props = useCostumeStore((s) => s.props)
+  const layouts = useMemo(() => Array.from({ length: project.dancers }, (_, d) => buildLayout(zonesForDancer(zones, perDancer, d, props))), [project.dancers, zones, perDancer, props])
   const on = active && liveSuit && wifi && online !== ''
 
   const frame = useRef(new Float32Array(0))

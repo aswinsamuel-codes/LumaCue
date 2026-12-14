@@ -21,12 +21,15 @@ const USABLE_FRACTION = 0.8   // conversion losses and cut-off, assumed
  * dancer N: that dancer's own costume: the LED count counted on each strip and the pin it is wired to.
  */
 export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: number | null; onDancer?: (d: number | null) => void }) {
-  const { zones: shared, perDancer, brightness, addZone, addGloves, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
+  const { zones: shared, perDancer, props, brightness, addZone, addGloves, updateZone, deleteZone, setBrightness, setZones, setDancerSegment, resetDancer } = useCostumeStore()
   const dancers = useShowStore((s) => s.project.dancers)
   const removeDancer = useRemoveDancer()
   const own = dancer === null ? null : perDancer[dancer] ?? {}
   // What this costume really has: the shared setup, or this dancer's own counts and pins.
-  const zones = dancer === null ? shared : zonesForDancer(shared, perDancer, dancer)
+  const prop = dancer === null ? undefined : props[dancer]
+  // A prop's own values are compared with its ready-made segments; a suit's with the shared setup.
+  const baseZones = prop ? prop.zones : shared
+  const zones = dancer === null ? shared : zonesForDancer(shared, perDancer, dancer, props)
   const ownCount = (d: number) => Object.keys(perDancer[d] ?? {}).length
   const [newName, setNewName] = useState('')
   const [drawing, setDrawing] = useState<string | null>(null) // zone id whose LED lines are being drawn
@@ -58,7 +61,7 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
           </button>
           {Array.from({ length: dancers }, (_, d) => (
             <button key={d} role="tab" aria-selected={dancer === d} onClick={() => onDancer(d)} className={tab(dancer === d)} title={ownCount(d) ? `Dancer ${d + 1} has their own LED count or pin on ${ownCount(d)} segment(s)` : `Dancer ${d + 1} uses the shared setup`}>
-              DANCER {d + 1}{ownCount(d) ? ' •' : ''}
+              {props[d] ? props[d].name.toUpperCase() : `DANCER ${d + 1}`}{ownCount(d) ? ' •' : ''}
             </button>
           ))}
         </div>
@@ -66,7 +69,7 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
       {dancer !== null && (
         <div className="mb-3 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-[11px] text-purple-100/90 flex items-start justify-between gap-3">
           <span>
-            <b>Dancer {dancer + 1}&apos;s costume.</b> Count the LEDs on each strip and pick the GPIO pin its data wire goes to.
+            <b>{prop ? `${prop.name} (prop, performer ${dancer + 1})` : `Dancer ${dancer + 1}'s costume`}.</b> Count the LEDs on each strip and pick the GPIO pin its data wire goes to.
             Both are written into this dancer&apos;s firmware. Purple = this dancer&apos;s own value; the rest are the same as all dancers.
           </span>
           <span className="shrink-0 flex flex-col items-end gap-1">
@@ -124,7 +127,7 @@ export default function CostumeSetup({ dancer = null, onDancer }: { dancer?: num
           const ownLeds = own?.[zone.id]?.leds !== undefined
           const ownPin = own?.[zone.id]?.pin !== undefined
           if (dancer !== null) {
-            const base = shared[i]
+            const base = baseZones[i]
             return (
               <div key={zone.id} className="flex items-center gap-2">
                 <span className="flex-1 min-w-0 px-2 py-1.5 text-white text-xs truncate">{zone.name}</span>

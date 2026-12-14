@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import StageCanvas from '@/components/timeline/StageCanvas'
 import dynamic from 'next/dynamic'
 import { useViewStore } from '@/store/useViewStore'
@@ -20,6 +20,8 @@ import TwinBuilder from '@/components/twin/TwinBuilder'
 import { buildLayout } from '@/lib/show/body'
 import { ALL_DANCERS, formatShowTime, parseShowProject, showFileJson, zonesForDancer } from '@/lib/show/model'
 import { cueSheetCsv } from '@/lib/show/cue-sheet'
+import { analysisOnTimeline, clampEdit, isEdited, musicSpan, NO_EDIT, songTime } from '@/lib/show/music-edit'
+import type { MusicEdit } from '@/lib/show/music-edit'
 import { useShowPlayback } from '@/lib/show/playback'
 import { useLiveSuit } from '@/lib/show/use-live-suit'
 import { exportArduinoShow } from '@/lib/show/arduino-export'
@@ -46,7 +48,7 @@ const btnOn = `${btn} bg-purple-500/25 border-purple-500/50 text-purple-100`
 
 export default function TimelineView({ active }: { active: boolean }) {
   const { project, selectedClipId, selectedTrack, selectTrack, deleteClip, duplicateClip, undo, redo, past, future, setProject, replaceProject } = useShowStore()
-  const { zones, perDancer, brightness, setZones, setBrightness, link, wifiSsid, wifiPassword, wifiOpen } = useCostumeStore()
+  const { zones, perDancer, props, brightness, setZones, setBrightness, link, wifiSsid, wifiPassword, wifiOpen } = useCostumeStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const pb = useShowPlayback()
   const live = useLiveSuit(project, pb.timeMs, pb.playing, active)
@@ -80,6 +82,22 @@ export default function TimelineView({ active }: { active: boolean }) {
   const [ytUrl, setYtUrl] = useState('')
   const [ytError, setYtError] = useState<string | null>(null)
   const peaks = pb.audio
+  const songMs = peaks?.durationMs ?? 0
+  // Beats and sections where the music now sits on the timeline (moved or cut).
+  const timelineAnalysis = useMemo(() => (peaks ? analysisOnTimeline(peaks.analysis, project.music, songMs) : null), [peaks, project.music, songMs])
+  /** Move or cut the music; a show length that followed the music's end keeps following it. */
+  const applyMusic = useCallback((next: MusicEdit | null) => {
+    if (!songMs) return
+    const e = next ? clampEdit(next, songMs) : null
+    const oldEnd = Math.ceil(musicSpan(project.music, songMs).endMs)
+    const newEnd = Math.ceil(musicSpan(e ?? undefined, songMs).endMs)
+    useShowStore.getState().setMusic(e, Math.abs(project.lengthMs - oldEnd) <= 1 ? newEnd : undefined)
+    addLog('ACTION', e && isEdited(e)
+      ? `Show · music now plays ${formatShowTime(e.startMs)} → ${formatShowTime(newEnd)} (song ${formatShowTime(e.inMs)} → ${formatShowTime(e.outMs ?? songMs)})`
+      : 'Show · music back to the whole song from 0:00')
+  }, [songMs, project.music, project.lengthMs, addLog])
+
+  const musicSelected = useShowStore((s) => s.musicSelected)
   const audioInput = useRef<HTMLInputElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
   const focusDancer = selectedTrack === ALL_DANCERS ? 0 : selectedTrack
@@ -96,18 +114,32 @@ export default function TimelineView({ active }: { active: boolean }) {
       if (e.code === 'Space') { e.preventDefault(); if (pb.playing) pb.pause(); else pb.play() }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedClipId) { e.preventDefault(); deleteClip(selectedClipId) }
       else if (mod && e.key.toLowerCase() === 'd' && selectedClipId) { e.preventDefault(); duplicateClip(selectedClipId) }
+      else if (!mod && (e.key === '[' || e.key === ']') && musicSelected && songMs) {
+        // The music is selected: cut its start or end at the playhead.
+        e.preventDefault()
+        const m = useShowStore.getState().project.music
+        const sp = musicSpan(m, songMs)
+        if (pb.timeMs > sp.startMs && pb.timeMs < sp.endMs) {
+          applyMusic(e.key === '[' ? { ...(m ?? NO_EDIT), startMs: pb.timeMs, inMs: songTime(m, pb.timeMs) } : { ...(m ?? NO_EDIT), outMs: songTime(m, pb.timeMs) })
+        }
+      }
+      else if (e.key === 'Escape' && musicSelected) useShowStore.getState().selectMusic(false)
+      else if (!mod && (e.key === '[' || e.key === ']') && selectedClipId) { e.preventDefault(); useShowStore.getState().trimClip(selectedClipId, e.key === '[' ? 'start' : 'end', pb.timeMs) }
       else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
       else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
       else if (e.key === 'Home') { e.preventDefault(); pb.seek(0) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, pb, selectedClipId, deleteClip, duplicateClip, undo, redo])
+  }, [active, pb, selectedClipId, deleteClip, duplicateClip, undo, redo, musicSelected, songMs, applyMusic])
 
   const loadAudio = async (file: File) => {
     try {
       const durationMs = await pb.loadAudio(file)
-      setProject({ audioName: file.name, audioUrl: undefined, lengthMs: Math.ceil(durationMs) })
+      // The same song again (it has to be loaded each session): keep where it was moved and cut.
+      const now = useShowStore.getState().project
+      if (file.name === now.audioName && isEdited(now.music)) setProject({ audioUrl: undefined })
+      else setProject({ audioName: file.name, audioUrl: undefined, lengthMs: Math.ceil(durationMs), music: undefined })
       pb.seek(0)
       addLog('INFO', `Show · music loaded: ${file.name} (${formatShowTime(durationMs)})`)
     } catch {
@@ -132,7 +164,7 @@ export default function TimelineView({ active }: { active: boolean }) {
 
   const exportJson = () => {
     const name = `${safeFileName(project.name)}.lumacue.json`
-    downloadBlob(new Blob([showFileJson(project, { zones, brightness, perDancer })], { type: 'application/json' }), name)
+    downloadBlob(new Blob([showFileJson(project, { zones, brightness, perDancer, props })], { type: 'application/json' }), name)
     addLog('INFO', `Show · saved ${name} (your browser's downloads)`)
   }
 
@@ -151,7 +183,7 @@ export default function TimelineView({ active }: { active: boolean }) {
       if (!result.ok) throw new Error(result.error)
       replaceProject(result.project)
       if (result.costume) {
-        setZones(result.costume.zones, 'from the show file', result.costume.perDancer)
+        setZones(result.costume.zones, 'from the show file', result.costume.perDancer ?? {}, result.costume.props ?? {})
         setBrightness(result.costume.brightness)
       }
       pb.seek(0)
@@ -162,11 +194,12 @@ export default function TimelineView({ active }: { active: boolean }) {
     }
   }
 
-  const zoneIds = useMemo(() => zones.map((z) => z.id), [zones])
+  // The firmware dialog's dancer: a prop has its own segments.
+  const zoneIds = useMemo(() => (arduino && props[arduino.dancer] ? props[arduino.dancer].zones : zones).map((z) => z.id), [zones, arduino, props])
   const arduinoCode = arduino ? exportArduinoShow(project, zoneIds, arduino.dancer, { output: arduino.output, board: arduino.board }) : ''
 
   // The dialog's dancer: their own LED counts and pins.
-  const dialogZones = useMemo(() => (arduino ? zonesForDancer(zones, perDancer, arduino.dancer) : zones), [arduino, zones, perDancer])
+  const dialogZones = useMemo(() => (arduino ? zonesForDancer(zones, perDancer, arduino.dancer, props) : zones), [arduino, zones, perDancer, props])
   const dialogLayout = useMemo(() => buildLayout(dialogZones), [dialogZones])
 
   // Preflight for the export dialog: will this dancer's costume look like the preview, and does it fit?
@@ -275,7 +308,7 @@ export default function TimelineView({ active }: { active: boolean }) {
             <button className={btnIdle} onClick={() => setSetup({ dancer: null })} title="Zones, LED counts, body positions, brightness and battery; each dancer's own LED counts and pins">⚙ Costume setup</button>
           </div>
         </div>
-        <Inspector timeMs={pb.timeMs} audioLoaded={!!peaks} />
+        <Inspector timeMs={pb.timeMs} audioLoaded={!!peaks} musicTools={peaks ? { name: peaks.name, songMs, apply: applyMusic } : undefined} />
       </div>
 
       {/* Transport */}
@@ -389,10 +422,12 @@ export default function TimelineView({ active }: { active: boolean }) {
         timeMs={pb.timeMs}
         pxPerSec={pxPerSec}
         snap={snap === 'beat' && !peaks ? 'grid' : snap}
-        analysis={peaks?.analysis ?? null}
+        analysis={timelineAnalysis}
         following={pb.playing}
         peaks={peaks?.peaks ?? null}
         peaksMs={peaks?.durationMs ?? 0}
+        music={project.music}
+        onMusic={applyMusic}
         audioName={project.audioName}
         onSeek={pb.seek}
       />
@@ -402,7 +437,7 @@ export default function TimelineView({ active }: { active: boolean }) {
 
       {autoOpen && peaks && (
         <AutoCueDialog
-          analysis={peaks.analysis}
+          analysis={timelineAnalysis ?? peaks.analysis}
           lengthMs={project.lengthMs}
           onDone={() => { setAutoOpen(false); pb.seek(0) }}
           onClose={() => setAutoOpen(false)}

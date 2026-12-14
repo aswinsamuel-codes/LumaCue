@@ -54,6 +54,7 @@ const uint8_t     NUM_DANCERS   = 1;          // dancers in the show (multi-cost
 // LINK end
 #if LINK_MODE == LINK_WIFI
   #include <AsyncUDP.h>
+  #include <ArduinoOTA.h>
 #endif
 
 #define MODE_5MM   1
@@ -69,6 +70,12 @@ const uint32_t SHOW_LENGTH_MS    = 30000;
 const uint8_t  RADIO_LATENCY_MS  = LINK_MODE == LINK_WIFI ? 3 : 1;  // air time + processing, estimate (router hop on Wi-Fi)
 const uint16_t SNAP_MS           = 20;    // clock error above this: jump; below: ease in
 const uint16_t LINK_LOST_MS      = 2000;  // no packets for this long while running = link lost
+#if LINK_MODE == LINK_WIFI
+// Wi-Fi transmit power. Lower = smaller current spikes, so fewer brownout restarts on a power
+// bank, at a little less range: 11 dBm is what the suit tester uses next to a phone hotspot.
+// The ESP32's maximum is WIFI_POWER_19_5dBm.
+const wifi_power_t WIFI_TX_POWER = WIFI_POWER_11dBm;
+#endif
 
 // ---- Strip segments ----
 // One zone per costume segment (left leg, right glove, hat ...), in the order of
@@ -391,6 +398,7 @@ void startWifi() {
   WiFi.setSleep(false);  // no modem sleep: packets arrive at once, not at the router's next DTIM beacon
   WiFi.setAutoReconnect(true);
   WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);
+  WiFi.setTxPower(WIFI_TX_POWER);
   Serial.print(F("Wi-Fi: joining \"")); Serial.print(wifiJoinSsid); Serial.println(F("\""));
   if (udp.listen(LUMACUE_COSTUME_PORT)) {
     udp.onPacket([](AsyncUDPPacket& pkt) {
@@ -408,9 +416,57 @@ void startWifi() {
   }
 }
 
+// ---- Firmware update over Wi-Fi (OTA) ----
+// LumaCue's "Flash over Wi-Fi" sends a new build to this costume (espota, UDP/TCP port
+// OTA_PORT), protected by the hotspot password. Only between shows: never while one runs.
+// The first firmware with this still goes on by USB.
+const uint16_t OTA_PORT = 3232;
+bool otaStarted = false;            // tried to start it (once, after joining the Wi-Fi)
+bool otaOn      = false;            // listening for updates
+volatile bool rendering = false;    // renderTask is sending a frame to the LEDs
+
+void startOta() {
+  otaStarted = true;
+  if (!WIFI_PASSWORD[0]) { Serial.println(F("Wi-Fi update: off (the hotspot has no password to protect it)")); return; }
+  static char host[24];
+  snprintf(host, sizeof(host), "lumacue-dancer-%u", (unsigned)DANCER_ID);
+  ArduinoOTA.setHostname(host);
+  ArduinoOTA.setPort(OTA_PORT);
+  ArduinoOTA.setPassword(WIFI_PASSWORD);
+  ArduinoOTA.setMdnsEnabled(false);  // LumaCue knows the address from the hello
+  ArduinoOTA.onStart([]() {
+    // Runs in commsTask with stateLock held, so renderTask stops at its next frame.
+    // Let a frame being sent finish before the flash is written; the LEDs keep that frame.
+    uint32_t t0 = millis();
+    while (rendering && millis() - t0 < 200) delay(1);
+    delay(20);
+    Serial.println(F("Wi-Fi update: receiving new firmware (don't switch off)..."));
+  });
+  ArduinoOTA.onProgress([](unsigned int done, unsigned int total) {
+    static uint8_t last = 255;
+    uint8_t pct = total ? (uint8_t)((uint64_t)done * 100 / total) : 0;
+    if (pct / 25 != last / 25 || last == 255) { last = pct; Serial.print(F("Wi-Fi update: ")); Serial.print(pct); Serial.println(F(" %")); }
+  });
+  ArduinoOTA.onEnd([]() { Serial.println(F("Wi-Fi update: done, restarting with the new firmware")); });
+  ArduinoOTA.onError([](ota_error_t e) {
+    Serial.print(F("Wi-Fi update failed: "));
+    Serial.println(e == OTA_AUTH_ERROR ? F("wrong password (it is the hotspot password this costume was flashed with)")
+                 : e == OTA_BEGIN_ERROR ? F("not enough room for the new firmware")
+                 : e == OTA_CONNECT_ERROR ? F("couldn't connect back to LumaCue (firewall?)")
+                 : e == OTA_RECEIVE_ERROR ? F("the transfer broke off (weak signal?)")
+                 : F("couldn't finish writing it"));
+  });
+  ArduinoOTA.begin();
+  otaOn = true;
+  Serial.print(F("Wi-Fi update: ready on port ")); Serial.print(OTA_PORT); Serial.println(F(" (LumaCue: Flash over Wi-Fi)"));
+}
+
 // Called from commsTask (with stateLock held): Wi-Fi status and the hello.
 void serviceWifi() {
   bool up = WiFi.status() == WL_CONNECTED;
+  if (up && !otaStarted) startOta();
+  // A firmware update blocks this task (and the LEDs) for ~20 s: only when no show is running.
+  if (up && otaOn && state != ST_RUNNING) ArduinoOTA.handle();
   // Name not found: look (in the background) for a network with the same name apart from spaces/capitals.
   if (!up && wifiNotFound && !wifiScanning && millis() - wifiLookupMs > 15000) {
     wifiLookupMs = millis();
@@ -566,6 +622,14 @@ void setup() {
   Serial.begin(115200);
   Serial.println(LINK_MODE == LINK_WIFI ? F("LumaCue costume (ESP32, Wi-Fi router) - Powered by Aswin Samuel")
                                         : F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
+  {
+    esp_reset_reason_t r = esp_reset_reason();
+    Serial.print(F("Started after: "));
+    Serial.println(r == ESP_RST_POWERON ? F("power on") : r == ESP_RST_SW ? F("restart (new firmware or command)")
+                 : r == ESP_RST_BROWNOUT ? F("BROWNOUT - the power supply dipped (weak power bank, thin wires, or too many LEDs at once)")
+                 : r == ESP_RST_PANIC ? F("a crash") : r == ESP_RST_EXT ? F("reset button")
+                 : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? F("watchdog (the board hung)") : F("other"));
+  }
 
   buildZoneTable();
 #if LED_OUTPUT_I2S
@@ -687,6 +751,8 @@ void handleUsb(const char* s) {
     }
 #endif
 #if LINK_MODE == LINK_WIFI
+  } else if (!strcmp(s, "scan") && state == ST_RUNNING) {
+    Serial.println(F("scan: not while the show is running (it drops the Wi-Fi and pauses the LEDs). Send stop first."));
   } else if (!strcmp(s, "scan")) {
     // The networks this costume can see: check the show router's name, band and signal.
     Serial.println(F("Scanning Wi-Fi (2.4 GHz only; the ESP32 can't see 5 GHz)..."));
@@ -814,7 +880,13 @@ void renderTask(void*) {
     drawLedCheck();
     xSemaphoreGive(stateLock);
     uint32_t t1 = micros();
+#if LINK_MODE == LINK_WIFI
+    rendering = true;   // a Wi-Fi update waits for this frame to finish
+#endif
     output();  // only this task touches pixels[]
+#if LINK_MODE == LINK_WIFI
+    rendering = false;
+#endif
     uint32_t t2 = micros();
     drawUsLast = t1 - t0;
     if (t1 - t0 > drawUsMax) drawUsMax = t1 - t0;
@@ -826,7 +898,8 @@ void renderTask(void*) {
 
 void startTasks() {
   stateLock = xSemaphoreCreateMutex();
-  xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 4096, nullptr, 2, nullptr, 0);
+  // 8 KB: a Wi-Fi firmware update runs in this task (ArduinoOTA's 1.4 KB buffer, MD5, TCP).
+  xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 8192, nullptr, 2, nullptr, 0);
   xTaskCreatePinnedToCore(renderTask, "lumacue-render", 4096, nullptr, 3, nullptr, 1);
   Serial.print(F("Tasks: radio on core 0, LEDs on core 1 every ")); Serial.print(FRAME_MS); Serial.println(F(" ms"));
 }

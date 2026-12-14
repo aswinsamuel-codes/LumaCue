@@ -132,7 +132,8 @@ describe('firmware download writes the LED positions', () => {
 
 describe('ESP32 costume runs on both cores', () => {
   it('pins the radio side to core 0 and rendering to core 1 at a fixed frame time', () => {
-    expect(espIno).toContain('xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 4096, nullptr, 2, nullptr, 0);')
+    // 8 KB: Wi-Fi firmware updates (ArduinoOTA) run in the comms task.
+    expect(espIno).toContain('xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 8192, nullptr, 2, nullptr, 0);')
     expect(espIno).toContain('xTaskCreatePinnedToCore(renderTask, "lumacue-render", 4096, nullptr, 3, nullptr, 1);')
     expect(espIno).toContain('vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(FRAME_MS));')
     expect(espIno).toMatch(/startTasks\(\);\n\}/)

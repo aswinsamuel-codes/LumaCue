@@ -17,16 +17,17 @@ export function useFirmwareStatus() {
   const project = useDeferredValue(useShowStore((s) => s.project))
   const zones = useCostumeStore((s) => s.zones)
   const ownSetups = useCostumeStore((s) => s.perDancer)
+  const props = useCostumeStore((s) => s.props)
   const brightness = useCostumeStore((s) => s.brightness)
   const link = useCostumeStore((s) => s.link)
   const wifiSsid = useCostumeStore((s) => s.wifiSsid)
   const flashed = useFirmwareStore((s) => s.byDancer)
 
   return useMemo(() => {
-    const ids = zones.map((z) => z.id)
     const perDancer = Array.from({ length: project.dancers }, (_, d) => {
       const rec = flashed[d]
-      const zs = zonesForDancer(zones, ownSetups, d)
+      const zs = zonesForDancer(zones, ownSetups, d, props)
+      const ids = zs.map((z) => z.id)
       const state: FirmwareState = !rec
         ? 'never'
         : rec.fingerprint === benchFingerprint(project, ids, d, { output: rec.output, board: rec.board, zoneLeds: zs.map((z) => z.leds), brightnessPct: brightness, shapes: zs, pins: zs.map((z) => z.pin), link: { mode: link, ssid: wifiSsid } })
@@ -35,5 +36,5 @@ export function useFirmwareStatus() {
       return { dancer: d, state }
     })
     return { perDancer, toUpdate: perDancer.filter((f) => f.state !== 'ok').length }
-  }, [project, zones, ownSetups, flashed, brightness, link, wifiSsid])
+  }, [project, zones, ownSetups, props, flashed, brightness, link, wifiSsid])
 }

@@ -96,11 +96,12 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
   }
 
   // `fromFile`: flash the picked download as it is; otherwise build this dancer's firmware now.
-  const flash = async (fromFile: boolean) => {
+  // `overWifi`: send it to the costume over the hotspot instead of the USB port.
+  const flash = async (fromFile: boolean, overWifi = false) => {
     setRunning(true); setLines([]); setPct(null); setResult(null)
     try {
       const files = fromFile && picked ? picked.files : await makeFiles()
-      const res = await fetch('/api/flash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ port, files }) })
+      const res = await fetch('/api/flash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(overWifi ? { wifi: true, files } : { port, files }) })
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => ({}))
         throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`)
@@ -133,6 +134,15 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
   }
 
   const noPorts = status?.ready && status.ports.length === 0
+  // Flash over Wi-Fi: the costume must be online in Show Mode and not playing the show.
+  const wifiCostume = status?.wifi?.costumes.find((c) => c.dancer === dancer + 1 && c.online)
+  const wifiWhyNot = !status ? 'Checking the flasher'
+    : !status.ready ? 'LumaCue can\'t build firmware here (see above)'
+    : !status.wifi ? 'The Wi-Fi link is off here'
+    : !status.wifi.open ? 'Press CONNECT WI-FI in Show Mode first, then ↻ Refresh'
+    : !wifiCostume ? `Dancer ${dancer + 1} isn't online over Wi-Fi: switch the costume on, wait for it in Show Mode, then ↻ Refresh`
+    : wifiCostume.state === 'running' ? `Dancer ${dancer + 1} is playing the show: BLACKOUT first`
+    : null
   return (
     <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] p-3 mb-3 text-[11px]">
       <div className="flex flex-wrap items-center gap-2">
@@ -156,6 +166,20 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
         </select>
         <button className="rounded-md border border-white/10 px-2 py-1 text-white/70 hover:bg-white/10 disabled:opacity-40" onClick={() => void refresh()} disabled={running}>↻ Refresh</button>
         <span className="text-white/45">Plug the costume&apos;s ESP32 into this computer by USB, then Flash. No download or Arduino IDE needed.</span>
+      </div>
+      <div className="mt-2 pt-2 border-t border-emerald-500/20 flex flex-wrap items-center gap-2">
+        <button
+          className="rounded-md border border-sky-400/60 bg-sky-500/20 px-4 py-2 text-xs text-sky-50 hover:bg-sky-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+          onClick={() => void flash(false, true)}
+          disabled={running || !!blocked || !!wifiWhyNot}
+          title={blocked ?? wifiWhyNot ?? `Build this firmware and send it to Dancer ${dancer + 1} over the hotspot (${wifiCostume?.ip})`}
+        >
+          {running ? 'Flashing…' : `📶 Flash Dancer ${dancer + 1} over Wi-Fi`}
+        </button>
+        <span className="text-white/45">
+          {wifiCostume && !wifiWhyNot ? <>Online at <span className="font-mono text-sky-200">{wifiCostume.ip}</span>. </> : wifiWhyNot ? <>{wifiWhyNot}. </> : null}
+          Needs firmware with Wi-Fi updates on the costume already (flash it by USB once). The first time, allow <span className="font-mono">espota</span> in the Windows firewall prompt.
+        </span>
       </div>
       <div className="mt-2 pt-2 border-t border-emerald-500/20 flex flex-wrap items-center gap-2">
         <span className="text-white/45">Or flash a firmware you downloaded:</span>

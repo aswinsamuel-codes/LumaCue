@@ -267,9 +267,10 @@ function CodeStep({ id, timeMs, trackText, onSave, onAdd, onDelete }: {
 function Preview({ code }: { code: string | null }) {
   const zones = useCostumeStore((s) => s.zones)
   const perDancer = useCostumeStore((s) => s.perDancer)
+  const props = useCostumeStore((s) => s.props)
   const track = useShowStore((s) => s.selectedTrack)
   const dancer = track === ALL_DANCERS ? 0 : track
-  const own = useMemo(() => zonesForDancer(zones, perDancer, dancer), [zones, perDancer, dancer])
+  const own = useMemo(() => zonesForDancer(zones, perDancer, dancer, props), [zones, perDancer, dancer, props])
   const layout = useMemo(() => buildLayout(own), [own])
   const [c1, setC1] = useState('#FF0055')
   const [c2, setC2] = useState('#00E5FF')

@@ -13,12 +13,12 @@ import { MAX_DANCERS } from '@/components/costume/AddDancerDialog'
  */
 export default function CostumePanel({ firmware, onSetup, onAdd, onRemove }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void; onAdd?: () => void; onRemove?: (dancer: number) => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
-  const { zones, perDancer, baseKind, costumes } = useCostumeStore()
+  const { zones, perDancer, props, baseKind, costumes } = useCostumeStore()
 
   return (
     <div className="grid gap-2 p-3 content-start overflow-y-auto h-full" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
       {Array.from({ length: dancers }, (_, d) => {
-        const zs = zonesForDancer(zones, perDancer, d)
+        const zs = zonesForDancer(zones, perDancer, d, props)
         const leds = zs.reduce((n, z) => n + z.leds, 0)
         const pins = new Set(segmentPins(zs.map((z) => z.pin), zs.length)).size
         const pinErrors = checkPins(zs).filter((x) => x.level === 'error').length

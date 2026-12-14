@@ -7,6 +7,10 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import type { CostumeLayout, Pt } from '@/lib/show/body'
+import { buildLayout } from '@/lib/show/body'
+import { useCostumeStore } from '@/store/useCostumeStore'
+import { zonesForDancer } from '@/lib/show/model'
+import { boardEdges } from '@/lib/show/props'
 import { renderDancer } from '@/lib/show/render'
 import type { ShowProject } from '@/lib/show/model'
 
@@ -129,6 +133,14 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
     () => (view === 'single' ? [Math.max(0, Math.min(focusDancer, project.dancers - 1))] : Array.from({ length: project.dancers }, (_, i) => i)),
     [view, focusDancer, project.dancers],
   )
+  // Suits use the costume layout; a prop (logo, 40…) has its own segments and no body.
+  const costumeZones = useCostumeStore((s) => s.zones)
+  const perDancer = useCostumeStore((s) => s.perDancer)
+  const props = useCostumeStore((s) => s.props)
+  const layouts = useMemo(
+    () => dancers.map((d) => (props[d] ? buildLayout(zonesForDancer(costumeZones, perDancer, d, props)) : layout)),
+    [dancers, props, costumeZones, perDancer, layout],
+  )
 
   // Renderer, camera, lights and floor: once.
   useEffect(() => {
@@ -212,14 +224,24 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
 
     const bodyMat = new THREE.MeshStandardMaterial({ color: '#191922', roughness: 0.85, metalness: 0.05 })
     const xs = dancers.map((_, k) => (k - (dancers.length - 1) / 2) * SPACING)
-    xs.forEach((x) => { const m = mannequin(bodyMat); m.position.x = x; t.bodies.add(m) })
+    const boardMat = new THREE.LineBasicMaterial({ color: '#3a3450' })
+    xs.forEach((x, k) => {
+      const prop = props[dancers[k]]
+      if (!prop) { const m = mannequin(bodyMat); m.position.x = x; t.bodies.add(m); return }
+      // The prop's edges as thin lines, standing on the floor like a board held up.
+      for (const p of boardEdges(prop.zones)) {
+        const pts = p.points.map((q) => new THREE.Vector3(x + wx(q.x), wy(q.y), 0))
+        if (pts.length > 1) t.bodies.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), boardMat))
+      }
+    })
 
-    const count = Math.max(1, dancers.length * layout.total)
+    const count = Math.max(1, layouts.reduce((n, l) => n + l.total, 0))
     const leds = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false }), count)
     const m = new THREE.Matrix4()
     let i = 0
-    xs.forEach((x) => {
-      for (const z of layout.zones) for (const p of z.points) { m.setPosition(ledPosition(p, x)); leds.setMatrixAt(i++, m) }
+    xs.forEach((x, k) => {
+      const flat = !!props[dancers[k]]
+      for (const z of layouts[k].zones) for (const p of z.points) { m.setPosition(flat ? new THREE.Vector3(x + wx(p.x), wy(p.y), 0.012) : ledPosition(p, x)); leds.setMatrixAt(i++, m) }
     })
     leds.count = i
     leds.instanceMatrix.needsUpdate = true
@@ -230,30 +252,33 @@ export default function Stage3D({ project, layout, timeMs, view, focusDancer, da
     t.lineWidth = (dancers.length - 1) * SPACING + 1
     frameLine(t)
     t.draw()
-  }, [dancers, layout])
+  }, [dancers, layouts, props])
 
   // LED colours: every show frame.
   useEffect(() => {
     const t = three.current
     if (!t?.leds) return
-    if (frame.current.length !== layout.total * 3) frame.current = new Float32Array(layout.total * 3)
+    const leds = t.leds
+    const most = Math.max(0, ...layouts.map((l) => l.total))
+    if (frame.current.length < most * 3) frame.current = new Float32Array(most * 3)
     const f = frame.current
     const c = new THREE.Color()
     let i = 0
-    for (const d of dancers) {
+    dancers.forEach((d, n) => {
+      const L = layouts[n]
       if (dark) f.fill(0)
-      else renderDancer(project, layout, d, timeMs, f)
-      for (let k = 0; k < layout.total; k++) {
+      else renderDancer(project, L, d, timeMs, f)
+      for (let k = 0; k < L.total; k++) {
         const r = f[k * 3], g = f[k * 3 + 1], b = f[k * 3 + 2]
         // Lit LEDs go above 1.0 so the bloom pass makes them glow; dark ones stay faintly visible.
         if (r + g + b > 12) c.setRGB((r / 255) * 1.6, (g / 255) * 1.6, (b / 255) * 1.6)
         else c.setRGB(0.06, 0.06, 0.08)
-        t.leds.setColorAt(i++, c)
+        leds.setColorAt(i++, c)
       }
-    }
+    })
     if (t.leds.instanceColor) t.leds.instanceColor.needsUpdate = true
     t.draw()
-  }, [project, layout, timeMs, dancers, dark])
+  }, [project, layouts, timeMs, dancers, dark])
 
   return (
     <div ref={host} className="absolute inset-0" aria-label="3D digital twin of the costumes: drag to orbit, scroll to zoom">

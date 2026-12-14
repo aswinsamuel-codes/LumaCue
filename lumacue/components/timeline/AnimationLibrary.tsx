@@ -99,9 +99,10 @@ function StagePreview({ code }: { code: string }) {
   const dancers = Math.max(1, useShowStore((s) => s.project.dancers))
   const zones = useCostumeStore((s) => s.zones)
   const perDancer = useCostumeStore((s) => s.perDancer)
+  const props = useCostumeStore((s) => s.props)
   const layouts = useMemo<CostumeLayout[]>(
-    () => Array.from({ length: dancers }, (_, d) => buildLayout(zonesForDancer(zones, perDancer, d))),
-    [dancers, zones, perDancer])
+    () => Array.from({ length: dancers }, (_, d) => buildLayout(zonesForDancer(zones, perDancer, d, props))),
+    [dancers, zones, perDancer, props])
   const [c1, setC1] = useState('#FF00AA')
   const [c2, setC2] = useState('#00F0FF')
   const [speed, setSpeed] = useState(50)

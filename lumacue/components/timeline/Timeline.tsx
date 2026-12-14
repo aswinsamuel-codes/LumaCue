@@ -1,6 +1,10 @@
 'use client'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
+import { clampEdit, MIN_MUSIC_MS, musicSpan, NO_EDIT } from '@/lib/show/music-edit'
+import type { MusicEdit } from '@/lib/show/music-edit'
 import { ALL_DANCERS, EFFECT_BY_ID, clipLabel, formatShowTime, trackLabel } from '@/lib/show/model'
+import { useCostumeStore } from '@/store/useCostumeStore'
 import { useRemoveDancer } from '@/lib/show/use-remove-dancer'
 import type { Clip } from '@/lib/show/model'
 import type { AudioAnalysis } from '@/lib/show/analyze'
@@ -35,6 +39,9 @@ interface Props {
   peaks: Float32Array | null
   peaksMs: number
   audioName: string | null
+  /** Where the music sits on the timeline (moved or cut), and how to change it. */
+  music?: MusicEdit
+  onMusic?: (next: MusicEdit) => void
   onSeek: (ms: number) => void
   /** Open a dancer's costume setup (their LED counts and pins). */
   onDancerSetup?: (dancer: number) => void
@@ -72,8 +79,10 @@ function waveformPath(peaks: Float32Array, points: number) {
   return { d: `M0,50 L${top.join(' L')} L${bottom.join(' L')} Z`, n }
 }
 
-export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, onSeek, onDancerSetup }: Props) {
-  const { project, selectedClipId, selectedTrack, selectClip, selectTrack, addClip, updateClip, checkpoint } = useShowStore()
+export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, peaks, peaksMs, audioName, music, onMusic, onSeek, onDancerSetup }: Props) {
+  // Prop performers (logo, 40…) are named on their rows.
+  const props = useCostumeStore((s) => s.props)
+  const { project, selectedClipId, selectedTrack, selectClip, selectTrack, addClip, updateClip, checkpoint, musicSelected, selectMusic } = useShowStore()
   const removeDancer = useRemoveDancer()
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; mode: 'move' | 'l' | 'r'; x: number; y: number; startMs: number; durationMs: number; trackIdx: number; moved: boolean } | null>(null)
@@ -186,9 +195,9 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
               </>
             )}
             {wave && (
-              <svg className="absolute top-0 left-0 h-full" style={{ width: peaksMs * pps }} viewBox={`0 0 ${wave.n} 100`} preserveAspectRatio="none" aria-hidden>
-                <path d={wave.d} fill="#22d3ee" fillOpacity={0.35} />
-              </svg>
+              <MusicBar wave={wave} songMs={peaksMs} pps={pps} music={music} onMusic={onMusic}
+                selected={musicSelected} onSelect={() => selectMusic(true)}
+                snap={(ms) => (snap === 'off' ? Math.round(ms) : Math.round(ms / 100) * 100)} />
             )}
           </div>
         </div>
@@ -218,14 +227,14 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
                   onClick={() => { selectTrack(track); selectClip(null) }}
                   className="flex-1 min-w-0 text-left px-2 text-[11px] font-mono truncate hover:text-white/80"
                 >
-                  {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track)}
+                  {track === ALL_DANCERS ? '★ ' : ''}{trackLabel(track, props)}
                 </button>
                 {track !== ALL_DANCERS && onDancerSetup && (
                   <button
                     onClick={() => { selectTrack(track); onDancerSetup(track) }}
                     className="px-1.5 text-[11px] text-white/30 hover:text-purple-200"
-                    title={`${trackLabel(track)}'s costume: LED count and GPIO pin of each segment`}
-                    aria-label={`${trackLabel(track)} costume setup`}
+                    title={`${trackLabel(track, props)}'s costume: LED count and GPIO pin of each segment`}
+                    aria-label={`${trackLabel(track, props)} costume setup`}
                   >
                     ⚙
                   </button>
@@ -234,8 +243,8 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
                   <button
                     onClick={() => { void removeDancer(track) }}
                     className="px-1.5 text-[11px] text-white/25 hover:text-red-300"
-                    title={`Remove ${trackLabel(track)} from the show`}
-                    aria-label={`Remove ${trackLabel(track)}`}
+                    title={`Remove ${trackLabel(track, props)} from the show`}
+                    aria-label={`Remove ${trackLabel(track, props)}`}
                   >
                     ✕
                   </button>
@@ -277,6 +286,78 @@ export default function Timeline({ timeMs, pxPerSec, snap, analysis, following, 
           <div className="absolute -top-0 -left-1.5 w-3 h-3 bg-red-500 rotate-45 -translate-y-1/2" />
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The song's waveform where it plays on the timeline: drag it to move the
+ * music, drag an edge to cut the start or the end. One undo step per drag.
+ */
+function MusicBar({ wave, songMs, pps, music, onMusic, snap, selected, onSelect }: {
+  selected: boolean
+  onSelect: () => void
+  wave: { d: string; n: number }
+  songMs: number
+  pps: number
+  music?: MusicEdit
+  onMusic?: (next: MusicEdit) => void
+  snap: (ms: number) => number
+}) {
+  const [draft, setDraft] = useState<MusicEdit | null>(null)
+  const drag = useRef<{ mode: 'move' | 'l' | 'r'; x: number; from: MusicEdit } | null>(null)
+  const s = musicSpan(draft ?? music, songMs)
+
+  const down = (e: ReactPointerEvent, mode: 'move' | 'l' | 'r') => {
+    if (!onMusic || e.button !== 0) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    onSelect()
+    drag.current = { mode, x: e.clientX, from: music ?? NO_EDIT }
+  }
+  const move = (e: ReactPointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dm = (e.clientX - d.x) / pps
+    const f = d.from
+    const out = f.outMs ?? songMs
+    let next: MusicEdit
+    if (d.mode === 'move') next = { ...f, startMs: snap(f.startMs + dm) }
+    else if (d.mode === 'l') {
+      // Cutting the start: the rest of the song stays where it was on the timeline.
+      const shift = Math.max(-f.inMs, -f.startMs, Math.min(out - MIN_MUSIC_MS - f.inMs, snap(f.startMs + dm) - f.startMs))
+      next = { ...f, startMs: f.startMs + shift, inMs: f.inMs + shift }
+    } else next = { ...f, outMs: Math.max(f.inMs + MIN_MUSIC_MS, Math.min(songMs, snap(f.startMs + (out - f.inMs) + dm) - f.startMs + f.inMs)) }
+    setDraft(clampEdit(next, songMs))
+  }
+  const up = () => {
+    if (drag.current && draft && onMusic) onMusic(draft)
+    drag.current = null
+    setDraft(null)
+  }
+
+  const edge = 'absolute top-0 h-full w-2 cursor-ew-resize bg-cyan-300/30 hover:bg-cyan-300/70 z-[1]'
+  return (
+    <div className="absolute top-0 h-full group" style={{ left: s.startMs * pps, width: Math.max(2, (s.endMs - s.startMs) * pps) }}
+      onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div
+        className={`absolute inset-0 overflow-hidden rounded-sm border ${selected ? 'border-cyan-300 bg-cyan-400/[0.12] ring-1 ring-cyan-300/60' : 'border-cyan-400/25 bg-cyan-400/[0.05]'} ${onMusic ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        onPointerDown={(e) => down(e, 'move')}
+        title={onMusic ? 'Music: click to select it (cut options in the side panel) · drag to move it · drag an edge to cut' : undefined}
+      >
+        <svg className="absolute top-0 h-full pointer-events-none" style={{ left: -s.inMs * pps, width: songMs * pps }} viewBox={`0 0 ${wave.n} 100`} preserveAspectRatio="none" aria-hidden>
+          <path d={wave.d} fill="#22d3ee" fillOpacity={0.35} />
+        </svg>
+      </div>
+      {onMusic && <>
+        <div className={`${edge} left-0 rounded-l-sm`} onPointerDown={(e) => down(e, 'l')} title="Drag to cut the start of the music" aria-label="Cut the start of the music" />
+        <div className={`${edge} right-0 rounded-r-sm`} onPointerDown={(e) => down(e, 'r')} title="Drag to cut the end of the music" aria-label="Cut the end of the music" />
+      </>}
+      {draft && (
+        <span className="absolute -top-0.5 left-1 text-[9px] font-mono text-cyan-100 pointer-events-none whitespace-nowrap">
+          {formatShowTime(s.startMs)} → {formatShowTime(s.endMs)}
+        </span>
+      )}
     </div>
   )
 }

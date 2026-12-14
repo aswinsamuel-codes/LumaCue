@@ -18,8 +18,9 @@ import path from 'node:path'
 export const FQBN = 'esp32:esp32:esp32'
 export const NEED_CORE = 'esp32:esp32'
 export const NEED_LIB = 'FastLED'
-/** Upload speeds to try in order: fast first, then the slow one that always works on long or noisy USB cables. */
-export const UPLOAD_SPEEDS = [460800, 115200] as const
+/** Upload speeds to try in order: fast first, then the slow one that always works on long or noisy USB cables.
+ *  Only values the esp32:esp32:esp32 board's UploadSpeed option offers work (921600, 512000, 256000, 230400, 115200). */
+export const UPLOAD_SPEEDS = [921600, 115200] as const
 /** Sketch files the app may send: only the costume sketch, nothing outside its folder. */
 export const ALLOWED_FILES = /^costume\/(costume\.ino|lumacue_protocol\.h)$/
 export const MAX_FILE_BYTES = 4_000_000
@@ -33,6 +34,8 @@ export interface FlasherStatus {
   ports: UsbPort[]
   problems: string[]
   busy: boolean
+  /** Costumes Show Mode's Wi-Fi link hears now (for "Flash over Wi-Fi"); absent when the link is off. */
+  wifi?: { open: boolean; costumes: { dancer: number; ip: string; state: string; online: boolean }[] }
 }
 export type FlashEvent =
   | { stage: 'build' | 'upload' | 'check'; text: string }
@@ -190,6 +193,124 @@ export async function flashCostume(files: { path: string; text: string }[], port
     if (result.ip) emit({ stage: 'done', text: `Flashed. The costume joined the Wi-Fi at ${result.ip}.`, ip: result.ip })
     else if (result.crashed) emit({ stage: 'error', text: 'Flashed, but the board keeps restarting. Check the LED wiring and grounds (a loose ground on a strip does this), then try again.' })
     else emit({ stage: 'done', text: `Flashed. ${result.note ?? 'It hasn\'t joined the Wi-Fi yet: check the hotspot is on, 2.4 GHz, and the name and password are right.'}` })
+  } catch (e) {
+    emit({ stage: 'error', text: `Couldn't build the firmware: ${(e as Error).message}` })
+  } finally {
+    busy = false
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+// ---- Flash over Wi-Fi (OTA) ----
+// The costume firmware listens for updates on OTA_PORT once it has joined the hotspot,
+// protected by the hotspot password it was flashed with. LumaCue builds the new firmware
+// and sends it with the ESP32 core's own espota tool (the costume connects back to this
+// computer for the transfer, so Windows asks once to allow espota through its firewall).
+
+export const OTA_PORT = 3232
+
+/** The hotspot password written into a costume sketch's LINK block (its Wi-Fi update password). */
+export function sketchWifiPassword(ino: string): string | null {
+  const m = /WIFI_PASSWORD\s*=\s*"((?:[^"\\]|\\.)*)"/.exec(ino)
+  return m ? m[1].replace(/\\(.)/g, '$1') : null
+}
+
+/** The dancer number (1-based) a costume sketch is for. */
+export function sketchDancerId(ino: string): number | null {
+  const m = /DANCER_ID\s*=\s*(\d+)/.exec(ino)
+  return m ? Number(m[1]) : null
+}
+
+/** espota's progress: "Uploading: [=====     ] 45% ". */
+export function parseOtaPercent(line: string): number | null {
+  const m = /Uploading:.*?(\d{1,3})%/.exec(line)
+  return m ? Math.min(100, Number(m[1])) : null
+}
+
+/** What to try when a Wi-Fi update fails. */
+export function otaHint(err: string) {
+  if (/auth|password/i.test(err)) return 'The costume refused the password. It checks the hotspot password it was last flashed with: if the hotspot password changed since, flash it once by USB.'
+  if (/no response from device|waiting for device/i.test(err)) return 'The costume never connected back to this computer. Allow "espota" in the Windows firewall prompt (tick Public too), set the hotspot network to Private in Windows, then try again.'
+  if (/no answer|invitation|failed$/i.test(err)) return 'The costume didn\'t answer. Is it on and online in Show Mode, with firmware that has Wi-Fi updates (flashed by USB once)? Not while a show runs.'
+  return err
+}
+
+/** The ESP32 core's folder, for its tools/espota. */
+async function platformPath(sketch: string): Promise<string> {
+  const out = await run(['compile', '--fqbn', FQBN, '--show-properties', sketch], undefined, 60_000)
+  const m = /^runtime\.platform\.path=(.+)$/m.exec(out)
+  if (!m) throw new Error('couldn\'t find the ESP32 boards package folder')
+  return m[1].trim()
+}
+
+/** Runs espota (the password goes as an argument, never into a log); lines go to onLine. */
+function runEspota(platform: string, args: string[], onLine: (line: string) => void, timeoutMs = 180_000): Promise<string> {
+  const win = process.platform === 'win32'
+  const bin = win ? path.join(platform, 'tools', 'espota.exe') : 'python3'
+  const pre = win ? [] : [path.join(platform, 'tools', 'espota.py')]
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, [...pre, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = '', partial = ''
+    const feed = (chunk: Buffer) => {
+      const text = chunk.toString('utf8')
+      out += text
+      partial += text
+      const parts = partial.split(/\r\n|\r|\n/)
+      partial = parts.pop() ?? ''
+      for (const p of parts) if (plain(p)) onLine(plain(p))
+    }
+    child.stdout.on('data', feed)
+    child.stderr.on('data', feed)
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+    child.on('error', (e) => { clearTimeout(timer); reject(e) })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      if (plain(partial)) onLine(plain(partial))
+      if (code === 0) resolve(out)
+      else reject(new Error(lastError(out) || `espota exited with code ${code}`))
+    })
+  })
+}
+
+/**
+ * Builds the sketch and sends it to the costume at `ip` over Wi-Fi. `waitBack` resolves
+ * true once the costume says hello again after restarting with the new firmware.
+ */
+export async function flashCostumeOverWifi(
+  files: { path: string; text: string }[], ip: string, password: string, dancer: number,
+  emit: (e: FlashEvent) => void, waitBack: () => Promise<boolean>,
+): Promise<void> {
+  if (busy) { emit({ stage: 'error', text: 'Another board is being flashed. Wait for it to finish.' }); return }
+  busy = true
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'lumacue-flash-'))
+  try {
+    const sketch = path.join(dir, 'costume')
+    await mkdir(sketch, { recursive: true, mode: 0o700 })
+    for (const f of files) await writeFile(path.join(dir, f.path), f.text, { mode: 0o600 })
+    const build = path.join(dir, 'build')
+
+    emit({ stage: 'build', text: 'Building the firmware (the first build takes a minute or two)…' })
+    const compiled = await run(['compile', '--fqbn', FQBN, '--build-path', build, sketch])
+    const size = /Sketch uses (\d+) bytes \((\d+)%\)/.exec(compiled)
+    emit({ stage: 'build', text: size ? `Built: ${Math.round(Number(size[1]) / 1024)} KB (${size[2]} % of the board's space)` : 'Built' })
+    const platform = await platformPath(sketch)
+
+    emit({ stage: 'upload', text: `Sending it over Wi-Fi to Dancer ${dancer} at ${ip}…` })
+    let lastPct = -1
+    try {
+      await runEspota(platform, ['-i', ip, '-p', String(OTA_PORT), `--auth=${password}`, '-f', path.join(build, 'costume.ino.bin'), '-r'], (line) => {
+        const pct = parseOtaPercent(line)
+        if (pct !== null) { if (pct !== lastPct) { lastPct = pct; emit({ stage: 'upload', pct }) } return }
+        if (/Authenticating|Waiting for device|Uploading|OK|Error|Failed/i.test(line) && !/auth=/i.test(line)) emit({ stage: 'upload', text: line.slice(0, 200) })
+      })
+    } catch (e) {
+      emit({ stage: 'error', text: `Couldn't update over Wi-Fi. ${otaHint((e as Error).message)}` })
+      return
+    }
+
+    emit({ stage: 'check', text: 'Sent ✓ The costume is restarting with the new firmware…' })
+    if (await waitBack()) emit({ stage: 'done', text: `Updated over Wi-Fi. Dancer ${dancer} is back online.`, ip })
+    else emit({ stage: 'done', text: `Sent. Dancer ${dancer} hasn't said hello again yet: check Show Mode in a few seconds (power-cycle it if it stays offline).` })
   } catch (e) {
     emit({ stage: 'error', text: `Couldn't build the firmware: ${(e as Error).message}` })
   } finally {

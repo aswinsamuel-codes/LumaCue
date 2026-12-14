@@ -283,7 +283,8 @@ export function buildFirmware(
 export function buildFirmwareForAll(
   t: FirmwareTemplates,
   project: ShowProject,
-  zoneIds: string[],
+  /** Segment ids, for every costume or each one's own (a prop has its own segments). */
+  zoneIdsFor: string[] | ((dancer: number) => string[]),
   output: LedOutput,
   generatedAt = new Date(),
   /** One for every costume, or each dancer's own (their LED counts and pins). */
@@ -296,7 +297,7 @@ export function buildFirmwareForAll(
   const files: { path: string; text: string }[] = []
   const pad = String(project.dancers).length < 2 ? 2 : String(project.dancers).length
   for (let d = 0; d < project.dancers; d++) {
-    const one = buildFirmware(t, project, zoneIds, d, output, generatedAt, stripOf(d), board)
+    const one = buildFirmware(t, project, typeof zoneIdsFor === 'function' ? zoneIdsFor(d) : zoneIdsFor, d, output, generatedAt, stripOf(d), board)
     if (d === 0) files.push(...one.filter((f) => f.path.startsWith(`${info.base}/`)))
     const dir = `dancer_${String(d + 1).padStart(pad, '0')}`
     files.push(...one.filter((f) => f.path.startsWith(`${info.costume}/`)).map((f) => ({ path: `${dir}/${f.path}`, text: f.text })))

@@ -95,6 +95,21 @@ b = 0;
 `,
   },
   {
+    name: 'Fire wave (layers)',
+    code: `// Glowing fire in layers: a wave of heat rolls from the core out to the edge.
+// On the Karunya logo, Fire 1 (outer) … Fire 4 (core) are segments 0–3;
+// aim the clip at those four. The speed slider sets how fast the wave rolls.
+float layer = 3 - fmod(seg, 4);   // 0 = outer edge … 3 = core
+float ph = t / (1500.0 - speed * 12) * 6.283 + layer * 1.3;
+float w = 0.5 + 0.5 * sin(ph);
+float f = w * (0.65 + 0.35 * noise(i, t / 45));
+r = 255 * f;
+g = (35 + layer * 50) * f * f;
+b = 0;
+if (layer >= 3) b = 40 * f * f;
+`,
+  },
+  {
     name: 'Two-colour split',
     code: `// Left half colour 1, right half colour 2; the split swings side to side.
 float edge = 128 + 100 * sin(t / 400.0);
