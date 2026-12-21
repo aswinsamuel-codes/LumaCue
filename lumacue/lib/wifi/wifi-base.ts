@@ -16,6 +16,8 @@ import dgram from 'node:dgram'
 import os from 'node:os'
 import { APP_PORT, COSTUME_PORT, decodeHello, encodeFrame, encodeFrameEnd, encodePacket, PKT } from '@/lib/wifi/protocol'
 import type { CostumeInfo, Hello, PacketType } from '@/lib/wifi/protocol'
+import { StudioSuits } from '@/lib/wifi/studio-suits'
+import type { StudioSuitsOptions } from '@/lib/wifi/studio-suits'
 
 export interface WifiBaseOptions {
   appPort?: number                 // where hellos arrive (default 4211)
@@ -29,6 +31,11 @@ export interface WifiBaseOptions {
   now?: () => number
   beaconMs?: number
   offlineMs?: number
+  /**
+   * Also drive suits flashed with LED Dance Studio's firmware (HTTP, see lib/wifi/studio-suits.ts).
+   * Default: on, looking on this computer's networks. null = off (tests).
+   */
+  studio?: Partial<StudioSuitsOptions> | null
 }
 
 const START_REPEATS = 3
@@ -81,6 +88,8 @@ export class WifiBase {
   private readonly listeners = new Set<(line: string) => void>()
   private readonly costumes = new Map<number, Known>()   // by dancer number
   private running = false
+  /** ARM sent and no START / BLACKOUT since: Studio suits (no armed state of their own) are listed as armed. */
+  private armed = false
   private beacons = true
   private runId = 0
   private seq = 0
@@ -91,7 +100,8 @@ export class WifiBase {
   private live = false
   private showLengthMs = 30000
   private timer: ReturnType<typeof setInterval> | null = null
-  private readonly o: Required<Omit<WifiBaseOptions, 'broadcast' | 'discover'>> & { broadcast: string[] | null; discover: string[] | null }
+  private readonly o: Required<Omit<WifiBaseOptions, 'broadcast' | 'discover' | 'studio'>> & { broadcast: string[] | null; discover: string[] | null }
+  private readonly studio: StudioSuits | null
 
   constructor(opts: WifiBaseOptions = {}) {
     this.o = {
@@ -105,6 +115,12 @@ export class WifiBase {
       beaconMs: opts.beaconMs ?? 250,
       offlineMs: opts.offlineMs ?? 3500,
     }
+    this.studio = opts.studio === null ? null : new StudioSuits({
+      hosts: () => this.o.discover ?? subnetHosts(),
+      now: this.o.now,
+      ...opts.studio,
+      say: (line) => this.say(line),
+    })
   }
 
   isOpen() { return this.sock !== null }
@@ -152,13 +168,18 @@ export class WifiBase {
     if (Number.isFinite(ms) && ms > 0) this.showLengthMs = Math.round(ms)
   }
 
-  /** Costumes heard from, for Show Mode. */
+  /** Costumes heard from, for Show Mode: LumaCue's costumes first, then LED Dance Studio suits. */
   list(): CostumeInfo[] {
     const now = this.now()
-    return [...this.costumes.values()].sort((a, b) => a.dancer - b.dancer).map((c) => ({
+    const own: CostumeInfo[] = [...this.costumes.values()].sort((a, b) => a.dancer - b.dancer).map((c) => ({
       dancer: c.dancer, ip: c.ip, state: c.state, runId: c.runId, rssi: c.rssi, showMs: c.showMs,
       ageMs: now - c.lastSeen, online: now - c.lastSeen < this.o.offlineMs, offsetMs: c.offsetMs,
     }))
+    // A dancer number LumaCue's own costume has online wins over a Studio suit with the same number.
+    const taken = new Set(own.filter((c) => c.online).map((c) => c.dancer))
+    const studio = (this.studio?.list() ?? []).filter((c) => !taken.has(c.dancer)).sort((a, b) => a.dancer - b.dancer)
+      .map((c) => (this.armed && c.state === 'idle' ? { ...c, state: 'armed' as const } : c))
+    return [...own.filter((c) => c.online || !studio.some((s) => s.dancer === c.dancer && s.online)), ...studio]
   }
 
   private onMessage(b: Uint8Array, ip: string) {
@@ -202,6 +223,7 @@ export class WifiBase {
    */
   liveFrame(frames: Map<number, Uint8Array>) {
     if (!this.sock) throw new Error('Wi-Fi base not open')
+    this.armed = false
     if (this.running) { this.running = false; this.say('live preview from Show Studio: stored show stopped') }
     if (!this.live) { this.live = true; this.say('live preview on: costumes show Show Studio\'s frames') }
     this.frameId = (this.frameId + 1) & 255
@@ -227,11 +249,15 @@ export class WifiBase {
     if (!this.sock) throw new Error('Wi-Fi base not open')
     if (cmd === 'ARM') {
       for (let i = 0; i < 3; i++) { this.sendAll(PKT.ARM, () => 0); this.broadcastCopy(PKT.ARM); await sleep(START_REPEAT_GAP_MS) }
+      this.armed = true
       this.say(`ARM sent for show ${this.o.showId} to ${this.online()} costume${this.online() === 1 ? '' : 's'}`)
+      // Studio suits blink amber in the background (about 1.2 s), so ARM answers at once.
+      if (this.studio?.count()) { void this.studio.armBlink(); this.say(`ARM blink sent to ${this.studio.count()} LED Dance Studio suit${this.studio.count() === 1 ? '' : 's'}`) }
     } else if (cmd === 'START' || /^S\d+$/.test(cmd)) {
       this.live = false
       const from = cmd === 'START' ? 0 : Number(cmd.slice(1))
       if (from >= this.showLengthMs) return this.say('start point is past the end of the show')
+      this.armed = false
       this.runId = (this.runId + 1) & 255
       this.runStart = this.now() - from
       this.running = true
@@ -242,15 +268,18 @@ export class WifiBase {
       }
       this.lastBeacon = this.showMs()
       this.say(`START run ${this.runId}${from ? ` from ${from}` : ''}`)
+      if (this.studio) await this.studio.play(() => this.showMs())
     } else if (cmd === 'BLACKOUT') {
       this.running = false
+      this.armed = false
       for (let i = 0; i < 5; i++) { this.sendAll(PKT.BLACKOUT, () => 0); this.broadcastCopy(PKT.BLACKOUT); await sleep(5) }
       this.say('BLACKOUT sent')
+      if (this.studio) await this.studio.stop()
     } else if (cmd === 'BEACONS') {
       this.beacons = !this.beacons
       this.say(`beacons ${this.beacons ? 'on' : 'off'}`)
     } else if (cmd === 'STATUS') {
-      this.say(`show=${this.o.showId} len=${this.showLengthMs} run=${this.runId} running=${this.running ? 'yes' : 'no'}${this.running ? ` t=${this.showMs()}` : ''} beacons=${this.beacons ? 'on' : 'off'} costumes=${this.online()}`)
+      this.say(`show=${this.o.showId} len=${this.showLengthMs} run=${this.runId} running=${this.running ? 'yes' : 'no'}${this.running ? ` t=${this.showMs()}` : ''} beacons=${this.beacons ? 'on' : 'off'} costumes=${this.online()}${this.studio ? ` studio_suits=${this.studio.count()}` : ''}`)
     } else if (/^T\d+$/.test(cmd)) {
       // Music sync: the music plays on this same computer, so this only takes out the small gap between the two clocks.
       if (!this.running) return
@@ -278,11 +307,13 @@ export class WifiBase {
         this.say(`costume ${c.dancer} offline (no hello for ${Math.round((now - c.lastSeen) / 1000)} s)`)
       }
     }
+    this.studio?.tick(this.running, () => this.showMs())
     if (!this.running) return
     const t = this.showMs()
     if (t >= this.showLengthMs) {
       this.running = false
       this.say('show ended')
+      void this.studio?.stop()
       return
     }
     if (this.beacons && t - this.lastBeacon >= this.o.beaconMs) {

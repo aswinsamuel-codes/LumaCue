@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildLayout, drawSilhouette } from '@/lib/show/body'
 import type { CostumeLayout } from '@/lib/show/body'
 import { frameMilliamps, renderDancer } from '@/lib/show/render'
+import { CURRENT_LIMIT_MA } from '@/lib/show/checklist'
 import { zonesForDancer } from '@/lib/show/model'
 import { drawPropBoard } from '@/lib/show/props'
 import type { ShowProject } from '@/lib/show/model'
@@ -16,7 +17,6 @@ export type CostumeView = BenchOutput | 'esp32'
 const viewOutput = (v: CostumeView): BenchOutput => (v === 'esp32' ? 'strip' : v)
 const viewBoard = (v: CostumeView): Board => (v === 'esp32' ? 'esp32' : 'nano')
 
-const CURRENT_LIMIT_MA = 1000
 
 interface Props {
   project: ShowProject

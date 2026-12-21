@@ -35,7 +35,7 @@ export interface FlasherStatus {
   problems: string[]
   busy: boolean
   /** Costumes Show Mode's Wi-Fi link hears now (for "Flash over Wi-Fi"); absent when the link is off. */
-  wifi?: { open: boolean; costumes: { dancer: number; ip: string; state: string; online: boolean }[] }
+  wifi?: { open: boolean; costumes: { dancer: number; ip: string; state: string; online: boolean; kind?: 'studio' }[] }
 }
 export type FlashEvent =
   | { stage: 'build' | 'upload' | 'check'; text: string }

@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 function wifiCostumes() {
   if (!wifiLinkEnabled()) return undefined
   const base = wifiBase()
-  return { open: base.isOpen(), costumes: base.list().map((c) => ({ dancer: c.dancer, ip: c.ip, state: c.state, online: c.online })) }
+  return { open: base.isOpen(), costumes: base.list().map((c) => ({ dancer: c.dancer, ip: c.ip, state: c.state, online: c.online, kind: c.kind })) }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -90,6 +90,7 @@ export async function POST(request: Request) {
     if (!wifiLinkEnabled() || !base.isOpen()) return Response.json({ error: 'Press CONNECT WI-FI in Show Mode first, so LumaCue can see the costumes.' }, { status: 409 })
     const c = base.list().find((x) => x.dancer === dancer && x.online)
     if (!c) return Response.json({ error: `Dancer ${dancer} isn't online over Wi-Fi. Switch the costume on and wait for it in Show Mode.` }, { status: 409 })
+    if (c.kind === 'studio') return Response.json({ error: `Dancer ${dancer} runs LED Dance Studio's firmware, which has no Wi-Fi updates. Flash it by USB.` }, { status: 409 })
     if (c.state === 'running') return Response.json({ error: `Dancer ${dancer} is playing the show. BLACKOUT first, then update.` }, { status: 409 })
     return ndjson((emit) => flashCostumeOverWifi(files as { path: string; text: string }[], c.ip, password, dancer, emit, () => waitBack(dancer, c.ip)))
   }

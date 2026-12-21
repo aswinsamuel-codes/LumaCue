@@ -141,6 +141,7 @@ export default function FlashPanel({ dancer, makeFiles, onFlashed, blocked }: {
     : !status.wifi ? 'The Wi-Fi link is off here'
     : !status.wifi.open ? 'Press CONNECT WI-FI in Show Mode first, then ↻ Refresh'
     : !wifiCostume ? `Dancer ${dancer + 1} isn't online over Wi-Fi: switch the costume on, wait for it in Show Mode, then ↻ Refresh`
+    : wifiCostume.kind === 'studio' ? `Dancer ${dancer + 1} runs LED Dance Studio's firmware (no Wi-Fi updates): flash it by USB`
     : wifiCostume.state === 'running' ? `Dancer ${dancer + 1} is playing the show: BLACKOUT first`
     : null
   return (

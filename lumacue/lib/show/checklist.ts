@@ -110,7 +110,10 @@ export function showChecklist(i: ChecklistInput): CheckItem[] {
 // white and roughly a third of that showing one colour. Used by Costume setup too.
 export const MA_FULL_WHITE = 60
 export const MA_ONE_COLOUR = 20
-export const CURRENT_LIMIT_MA = 1000 // firmware cap proposed in the hardware review
+/** The ESP32 costume's current cap (5 V): written into the firmware as MAX_MILLIAMPS, and
+ *  the limit the power checks warn against. Was 1,000 mA (power bank); the suits'
+ *  5 V supply is rated 15 A (14 Dec 2026), and 1 A dimmed the big suits to a few %. */
+export const CURRENT_LIMIT_MA = 15000
 
 export function worstCaseMilliamps(totalLeds: number, brightnessPct: number) {
   return totalLeds * MA_FULL_WHITE * (brightnessPct / 100)

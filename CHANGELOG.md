@@ -2,12 +2,17 @@
 
 All notable changes to LumaCue. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - 2026-12-12
+## [0.4.0] - 2026-12-21
 
 ### Changed
+- **Faster costume animations (ESP32):** a steady 50 frames per second instead of aiming for 100; per-LED animations are split across both cores; sin, cos and wave come from a table and repeated `pow` results are reused; animations that light a whole segment one colour are worked out once per segment; the drawing code is compiled for speed. On a 3,000 LED suit the slowest frame took 31-36 ms to work out instead of 49-85 ms (sending that many LEDs still takes about 34 ms). Costumes need flashing again to get it.
+- **Bigger suits:** up to 3,200 LEDs per ESP32 costume (was 1,500, which cut the strips short).
+- **Current cap 15 A** (was 1 A, which dimmed big suits to a few percent). It is written into every ESP32 firmware and used by the app's power checks. **Only for suits whose 5 V supply and wiring are rated for 15 A:** for a smaller supply, lower `CURRENT_LIMIT_MA` in `lib/show/checklist.ts` before flashing.
 - **LumaCue keeps its data in a local database** (SQLite, `~/.lumacue/lumacue.db`) instead of each browser's storage, so Safari, Chrome and the desktop app all open the same people, shows, costumes and hotspot. The test copy (`npm run dev:test`) has its own `lumacue-test.db`. A browser with data from before asks once whether to move it in; whatever is replaced is kept in the database's backups. Reached only by LumaCue on this computer (`/api/store`, see SECURITY.md).
 
 ### Added
+- **Flash over Wi-Fi:** update a costume that is online in Show Mode without a cable (the first flash is by USB).
+- **Suits running LED Dance Studio's firmware** show up in Show Mode as "Studio suit" and follow ARM, START and BLACKOUT with the others. They can't be flashed over Wi-Fi.
 - **`npm run release`**: bumps the version, tags and pushes; GitHub then builds and **publishes** the Windows, macOS and Linux installers (they used to wait as a draft). The desktop app now always opens on `127.0.0.1:47321` (a free port if that one is taken).
 - **⤓ Use its LED counts and pins** next to a picked firmware zip: copies the file's segment names, LED counts and GPIO pins into Costume setup (as that dancer's own values, or as the costume layout when the file has different segments).
 - `firmware/esp32/segment_test` (each suit 1 segment in turn) and `firmware/esp32/strip_demo` (colours and animations on every suit pin, looping) for bench checks without the app.

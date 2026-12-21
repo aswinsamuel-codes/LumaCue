@@ -273,7 +273,9 @@ export default function ShowModeView({ active = true }: { active?: boolean }) {
                         </td>
                         <td>{c ? c.ip : 'not seen'}</td>
                         <td>{c ? (on ? c.state : `${Math.round(c.ageMs / 1000)} s ago`) : ''}</td>
-                        <td className={`text-right ${c && c.rssi < -75 ? 'text-yellow-300' : ''}`} title="Wi-Fi signal at the costume (dBm). Below about -75 the link gets unreliable">{c ? `${c.rssi} dBm` : ''}</td>
+                        {c?.kind === 'studio'
+                          ? <td className="text-right text-sky-300/80" title="Flashed with LED Dance Studio's firmware: plays its own built-in show; LumaCue starts, re-syncs and stops it over HTTP">Studio suit</td>
+                          : <td className={`text-right ${c && c.rssi < -75 ? 'text-yellow-300' : ''}`} title="Wi-Fi signal at the costume (dBm). Below about -75 the link gets unreliable">{c ? `${c.rssi} dBm` : ''}</td>}
                       </tr>
                     )
                   })}

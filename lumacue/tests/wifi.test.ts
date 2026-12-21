@@ -74,7 +74,7 @@ describe('LumaCue as the base station over UDP', () => {
     open.push({ close: () => new Promise<void>((r) => costume.close(() => r())) })
     const got: Packet[] = []
     costume.on('message', (m) => { const p = decodePacket(new Uint8Array(m)); if (p) got.push(p) })
-    const base = new WifiBase({ appPort: 0, costumePort: costume.address().port, broadcast: [], discover, discoverMs: 40, beaconMs: 50, offlineMs: 400 })
+    const base = new WifiBase({ appPort: 0, costumePort: costume.address().port, broadcast: [], discover, discoverMs: 40, beaconMs: 50, offlineMs: 400, studio: null })
     const lines: string[] = []
     base.subscribe((l) => lines.push(l))
     await base.open(2000)

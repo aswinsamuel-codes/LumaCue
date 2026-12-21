@@ -38,8 +38,8 @@ export default function CostumePanel({ firmware, onSetup, onAdd, onRemove }: { f
             <div className="flex items-center justify-between mb-2 gap-2">
               <span className="text-white text-sm font-semibold">Dancer {d + 1}</span>
               {baseKind === 'wifi' && (
-                <span className={`text-[10px] font-mono ${c?.online ? (c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
-                  {c?.online ? `● ${c.state} · ${c.rssi} dBm` : '○ not online'}
+                <span className={`text-[10px] font-mono ${c?.online ? (c.kind !== 'studio' && c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
+                  {c?.online ? `● ${c.state} · ${c.kind === 'studio' ? 'Studio suit' : `${c.rssi} dBm`}` : '○ not online'}
                 </span>
               )}
             </div>
