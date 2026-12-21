@@ -5,6 +5,8 @@ import { analyzeAudio } from '@/lib/show/analyze'
 import type { AudioAnalysis } from '@/lib/show/analyze'
 import { YT_STATE, createYouTubePlayer, parseYouTubeId } from '@/lib/show/youtube'
 import type { YTPlayer } from '@/lib/show/youtube'
+import { musicSpan, showTime, songTime } from '@/lib/show/music-edit'
+import type { MusicEdit } from '@/lib/show/music-edit'
 
 /** Decodes a song: peak level per 20 ms for the waveform, plus beats and sections. */
 export async function decodeSong(file: File, bucketMs = 20): Promise<{ peaks: Float32Array; durationMs: number; analysis: AudioAnalysis }> {
@@ -40,8 +42,12 @@ export interface YouTubeSource {
  * the clock, so lights stay locked to the song; without music it runs on
  * performance.now().
  */
-export function usePlayback(lengthMs: number) {
+export function usePlayback(lengthMs: number, music?: MusicEdit) {
   const audio = useRef<HTMLAudioElement | null>(null)
+  // The music file plays only in its place on the timeline (moved or cut, see music-edit).
+  const edit = useRef<MusicEdit | undefined>(music)
+  const songMs = useRef(0)          // length of the loaded song
+  const musicOn = useRef(false)     // the song is playing and is the show clock
   const audioUrl = useRef<string | null>(null)
   const clock = useRef({ perf: 0, ms: 0 })
   const [playing, setPlaying] = useState(false)
@@ -69,14 +75,33 @@ export function usePlayback(lengthMs: number) {
       return ytLast.current
     }
     const a = audio.current
-    if (a && !a.paused) return a.currentTime * 1000
+    if (a && musicOn.current && !a.paused) return showTime(edit.current, a.currentTime * 1000)
     return clock.current.ms + (performance.now() - clock.current.perf)
+  }, [])
+
+  /** Start the song at show time t, if the music plays there. */
+  const startMusicAt = useCallback((t: number) => {
+    const a = audio.current
+    if (!a || !songMs.current) return
+    const s = musicSpan(edit.current, songMs.current)
+    if (t < s.startMs || t >= s.endMs) return
+    a.currentTime = songTime(edit.current, t) / 1000
+    void a.play().catch(() => {})
+    musicOn.current = true
+  }, [])
+  const stopMusic = useCallback(() => {
+    audio.current?.pause()
+    musicOn.current = false
   }, [])
 
   const seek = useCallback((ms: number) => {
     const t = Math.max(0, Math.min(lengthMs, ms))
     clock.current = { perf: performance.now(), ms: t }
-    if (audio.current) audio.current.currentTime = t / 1000
+    if (audio.current) {
+      stopMusic()
+      if (intent.current) startMusicAt(t)
+      else audio.current.currentTime = Math.max(0, songTime(edit.current, t)) / 1000
+    }
     if (yt.current) {
       ytLast.current = t
       if (intent.current) yt.current.seekTo(t / 1000, true)
@@ -88,27 +113,24 @@ export function usePlayback(lengthMs: number) {
       }
     }
     setTimeMs(t)
-  }, [lengthMs])
+  }, [lengthMs, startMusicAt, stopMusic])
 
   const pause = useCallback(() => {
     const t = Math.min(lengthMs, now())
     intent.current = false
-    audio.current?.pause()
+    stopMusic()
     yt.current?.pauseVideo()
     clock.current = { perf: performance.now(), ms: t }
     setPlaying(false)
     setTimeMs(t)
-  }, [lengthMs, now])
+  }, [lengthMs, now, stopMusic])
 
   const play = useCallback(() => {
     let t = clock.current.ms
     if (t >= lengthMs - 1) t = 0
     clock.current = { perf: performance.now(), ms: t }
-    const a = audio.current
-    if (a && !(t / 1000 >= a.duration)) {  // duration is NaN until metadata loads
-      a.currentTime = t / 1000
-      void a.play().catch(() => {})
-    }
+    stopMusic()
+    startMusicAt(t)
     intent.current = true
     if (yt.current) {
       quietSeek.current = false
@@ -117,7 +139,7 @@ export function usePlayback(lengthMs: number) {
       yt.current.playVideo()
     }
     setPlaying(true)
-  }, [lengthMs])
+  }, [lengthMs, startMusicAt, stopMusic])
 
   // Advance the clock every animation frame while playing.
   useEffect(() => {
@@ -126,24 +148,36 @@ export function usePlayback(lengthMs: number) {
     let last = clock.current.ms
     let rebased = false
     const tick = () => {
-      // Audio ran out before the show did: carry on from where it stopped on the internal clock.
+      // The music reached its cut (or the song's end): the show carries on on the internal clock.
       const a = audio.current
-      const ended = (a && a.ended) || (yt.current && ytState.current === YT_STATE.ENDED)
+      if (a && musicOn.current) {
+        const out = musicSpan(edit.current, songMs.current).outMs
+        if (a.ended || a.currentTime * 1000 >= out) {
+          const at = showTime(edit.current, Math.min(a.currentTime * 1000, out))
+          stopMusic()
+          clock.current = { perf: performance.now(), ms: at }
+        }
+      }
+      // YouTube ran out before the show did: carry on from where it stopped.
+      const ended = yt.current && ytState.current === YT_STATE.ENDED
       if (ended && !rebased) {
         clock.current = { perf: performance.now(), ms: last }
         rebased = true
       }
       let t = now()
+      // The playhead reached where the music starts.
+      if (a && !musicOn.current && t < lengthMs) startMusicAt(t)
       if (t >= lengthMs) {
         if (loopRef.current) {
           clock.current = { perf: performance.now(), ms: 0 }
-          if (audio.current) { audio.current.currentTime = 0; void audio.current.play().catch(() => {}) }
+          stopMusic()
+          startMusicAt(0)
           if (yt.current) { ytLast.current = 0; yt.current.seekTo(0, true); yt.current.playVideo() }
           rebased = false
           t = 0
         } else {
           intent.current = false
-          audio.current?.pause()
+          stopMusic()
           yt.current?.pauseVideo()
           clock.current = { perf: performance.now(), ms: lengthMs }
           setTimeMs(lengthMs)
@@ -157,7 +191,18 @@ export function usePlayback(lengthMs: number) {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, lengthMs, now])
+  }, [playing, lengthMs, now, startMusicAt, stopMusic])
+
+  // The music was moved or cut: keep the show where it is and pick the song up at its new place.
+  useEffect(() => {
+    if (edit.current === music) return
+    const t = now()
+    edit.current = music
+    if (!audio.current) return
+    stopMusic()
+    clock.current = { perf: performance.now(), ms: t }
+    if (intent.current) startMusicAt(t)
+  }, [music, now, startMusicAt, stopMusic])
 
   const dropYouTube = useCallback(() => {
     try { yt.current?.destroy() } catch { /* already gone */ }
@@ -170,7 +215,8 @@ export function usePlayback(lengthMs: number) {
   const setAudioFile = useCallback((file: File | null) => {
     dropYouTube()
     intent.current = false
-    audio.current?.pause()
+    stopMusic()
+    songMs.current = 0
     if (audioUrl.current) URL.revokeObjectURL(audioUrl.current)
     audio.current = null
     audioUrl.current = null
@@ -179,12 +225,13 @@ export function usePlayback(lengthMs: number) {
     audioUrl.current = URL.createObjectURL(file)
     audio.current = new Audio(audioUrl.current)
     audio.current.preload = 'auto'
-  }, [dropYouTube])
+  }, [dropYouTube, stopMusic])
 
   /** Decodes the song for the waveform and makes it the show clock. Returns its length. */
   const loadAudio = useCallback(async (file: File) => {
     const { peaks, durationMs, analysis } = await decodeSong(file)
     setAudioFile(file)
+    songMs.current = durationMs
     setAudioInfo({ name: file.name, peaks, durationMs, analysis })
     return durationMs
   }, [setAudioFile])
@@ -258,8 +305,8 @@ export type Playback = ReturnType<typeof usePlayback>
  */
 const PlaybackContext = createContext<Playback | null>(null)
 
-export function ShowPlaybackProvider({ lengthMs, children }: { lengthMs: number; children: ReactNode }) {
-  const pb = usePlayback(lengthMs)
+export function ShowPlaybackProvider({ lengthMs, music, children }: { lengthMs: number; music?: MusicEdit; children: ReactNode }) {
+  const pb = usePlayback(lengthMs, music)
   return createElement(PlaybackContext.Provider, { value: pb }, children)
 }
 

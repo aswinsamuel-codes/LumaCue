@@ -9,6 +9,7 @@ import type { Board } from '@/lib/show/bench'
 import type { ZoneShape } from '@/lib/show/body'
 import { checkPins, segmentPins, stripRuns } from '@/lib/show/esp32-pins'
 import { compileBenchCues } from '@/lib/show/bench'
+import { CURRENT_LIMIT_MA } from '@/lib/show/checklist'
 import { animsBlock, animTable, checkAnimation } from '@/lib/show/animation'
 
 export interface FirmwareTemplates {
@@ -32,6 +33,7 @@ const SHOW_LENGTH = /const uint32_t SHOW_LENGTH_MS(\s*)=\s*\d+;/
 const OUTPUT_MODE = /#define OUTPUT_MODE MODE_\w+/
 const ZONE_SIZES = /constexpr uint8_t ZONE_A_LEDS = \d+, ZONE_B_LEDS = \d+, ZONE_C_LEDS = \d+;/
 const BRIGHTNESS = /const uint8_t  BRIGHTNESS     = \d+;/
+const MAX_MILLIAMPS = /const uint16_t MAX_MILLIAMPS  = \d+;/
 const LINK = /([ \t]*)\/\/ LINK begin\r?\n[\s\S]*?\/\/ LINK end/
 const ANIMS = /([ \t]*)\/\/ ANIMS begin\r?\n[\s\S]*?\/\/ ANIMS end/
 const ANIM_ARGS = /([ \t]*)\/\/ ANIM_ARGS begin\r?\n[\s\S]*?\/\/ ANIM_ARGS end/
@@ -229,6 +231,8 @@ export function buildFirmware(
   }
   const level = Math.max(1, Math.min(255, Math.round((Math.max(0, Math.min(100, strip.brightnessPct)) * 255) / 100)))
   costume = replaceOnce(costume, BRIGHTNESS, () => `const uint8_t  BRIGHTNESS     = ${level};`, 'BRIGHTNESS')
+  // The current cap comes from the app too, so the power checks and the costume agree.
+  if (board === 'esp32') costume = replaceOnce(costume, MAX_MILLIAMPS, () => `const uint16_t MAX_MILLIAMPS  = ${CURRENT_LIMIT_MA};`, 'MAX_MILLIAMPS')
   const defaultShapes: ZoneShape[] = [{ leds: 20, placement: 'arms' }, { leds: 20, placement: 'chest' }, { leds: 20, placement: 'legs' }]
   costume = board === 'esp32'
     ? replaceOnce(costume, PIX_POS_STRIP, (_, indent) => pixPosBlock(benchPositions('strip', sizes.map((leds, i) => ({ ...(strip.shapes?.[i] ?? defaultShapes[i % 3]), leds })), 'esp32'), indent, 'strip'), 'the PIX_POS strip markers')
@@ -283,7 +287,8 @@ export function buildFirmware(
 export function buildFirmwareForAll(
   t: FirmwareTemplates,
   project: ShowProject,
-  zoneIds: string[],
+  /** Segment ids, for every costume or each one's own (a prop has its own segments). */
+  zoneIdsFor: string[] | ((dancer: number) => string[]),
   output: LedOutput,
   generatedAt = new Date(),
   /** One for every costume, or each dancer's own (their LED counts and pins). */
@@ -296,7 +301,7 @@ export function buildFirmwareForAll(
   const files: { path: string; text: string }[] = []
   const pad = String(project.dancers).length < 2 ? 2 : String(project.dancers).length
   for (let d = 0; d < project.dancers; d++) {
-    const one = buildFirmware(t, project, zoneIds, d, output, generatedAt, stripOf(d), board)
+    const one = buildFirmware(t, project, typeof zoneIdsFor === 'function' ? zoneIdsFor(d) : zoneIdsFor, d, output, generatedAt, stripOf(d), board)
     if (d === 0) files.push(...one.filter((f) => f.path.startsWith(`${info.base}/`)))
     const dir = `dancer_${String(d + 1).padStart(pad, '0')}`
     files.push(...one.filter((f) => f.path.startsWith(`${info.costume}/`)).map((f) => ({ path: `${dir}/${f.path}`, text: f.text })))

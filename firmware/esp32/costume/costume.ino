@@ -54,6 +54,7 @@ const uint8_t     NUM_DANCERS   = 1;          // dancers in the show (multi-cost
 // LINK end
 #if LINK_MODE == LINK_WIFI
   #include <AsyncUDP.h>
+  #include <ArduinoOTA.h>
 #endif
 
 #define MODE_5MM   1
@@ -69,6 +70,12 @@ const uint32_t SHOW_LENGTH_MS    = 30000;
 const uint8_t  RADIO_LATENCY_MS  = LINK_MODE == LINK_WIFI ? 3 : 1;  // air time + processing, estimate (router hop on Wi-Fi)
 const uint16_t SNAP_MS           = 20;    // clock error above this: jump; below: ease in
 const uint16_t LINK_LOST_MS      = 2000;  // no packets for this long while running = link lost
+#if LINK_MODE == LINK_WIFI
+// Wi-Fi transmit power. Lower = smaller current spikes, so fewer brownout restarts on a power
+// bank, at a little less range: 11 dBm is what the suit tester uses next to a phone hotspot.
+// The ESP32's maximum is WIFI_POWER_19_5dBm.
+const wifi_power_t WIFI_TX_POWER = WIFI_POWER_11dBm;
+#endif
 
 // ---- Strip segments ----
 // One zone per costume segment (left leg, right glove, hat ...), in the order of
@@ -88,7 +95,7 @@ constexpr uint16_t NUM_PIXELS = 60;  // 1 m of 60 LED/m
   FastLED.addLeds<WS2812B, 5, GRB>(leds(), 0, 60);
 // SEGMENTS end
 const uint8_t  BRIGHTNESS     = 64;   // 0-255 (64 = 25 %); LumaCue sets it from the brightness cap
-const uint16_t MAX_MILLIAMPS  = 1000; // FastLED scales brightness down to stay under this (power bank limit)
+const uint16_t MAX_MILLIAMPS  = 15000; // FastLED scales brightness down to stay under this (suit battery limit; the team's 5 V supply is rated 15 A, 14 Dec 2026)
 // LED positions on the body (x, y 0-255) for the canvas effects, in strip
 // order. LumaCue's firmware download fills these in from Costume Setup.
 // PIX_POS strip begin
@@ -120,13 +127,8 @@ struct Cue {
   uint16_t param;  // FLASH: period ms (50 % duty, from the cue's start). CHASE, RISE, SWEEP, RIPPLE: ms per lap. CUSTOM: ANIM_ARGS row.
 };
 
-// Custom animations (FX_CUSTOM): the code written in LumaCue's Animations dialog,
-// one function per animation. LumaCue's firmware download fills both blocks.
-// ANIMS begin
-const uint8_t NUM_ANIMS = 0;
-void runAnim(uint8_t which, float i, float n, float seg, float t, float dur, float x, float y, float speed,
-             float r1, float g1, float b1, float r2, float g2, float b2, float& r, float& g, float& b) {}
-// ANIMS end
+// Settings of one FX_CUSTOM cue (ANIM_ARGS below). Defined before any function: the
+// Arduino tool puts function declarations above the first function.
 struct AnimArgs {
   uint8_t  anim;        // which animation
   uint8_t  r2, g2, b2;  // colour 2 (colour 1 is the cue's r, g, b)
@@ -134,6 +136,21 @@ struct AnimArgs {
   uint32_t offsetMs;    // where this cue starts within its clip (long clips are split)
   uint32_t clipMs;      // the whole clip's length
 };
+
+// Everything from here on (animations, rendering) is compiled for speed, not size:
+// the custom animations do floating-point maths for every LED, every frame.
+#pragma GCC optimize("O2")
+
+// Custom animations (FX_CUSTOM): the code written in LumaCue's Animations dialog,
+// one function per animation. LumaCue's firmware download fills both blocks.
+// ANIMS begin
+const uint8_t NUM_ANIMS = 0;
+void runAnim(uint8_t which, float i, float n, float seg, float t, float dur, float x, float y, float speed,
+             float r1, float g1, float b1, float r2, float g2, float b2, float& r, float& g, float& b) {}
+// True for an animation that lights a whole segment one colour (its code doesn't use
+// i, x or y and doesn't read the colour already there): worked out once per segment.
+bool animUniform(uint8_t which) { return false; }
+// ANIMS end
 // ANIM_ARGS begin
 const AnimArgs ANIM_ARGS[] PROGMEM = { { 0, 0, 0, 0, 0, 0, 0 } };
 // ANIM_ARGS end
@@ -226,23 +243,76 @@ uint8_t canvasCoord(uint8_t fx, uint16_t i) {
 
 // FX_CUSTOM: the animation's code sets every pixel of the cue's zones, starting
 // from the colour already there. Same inputs as LumaCue's preview (lib/show/bench.ts).
+// Clamped like the preview (NaN gives 0).
+inline uint8_t clampPx(float v) { return v > 0 ? (v < 255 ? (uint8_t)v : 255) : 0; }
+
+// Per-LED animations are split between the two cores: the render task (core 1) does the
+// first half of the cue's LEDs while animHelperTask (core 0) does the second half.
+TaskHandle_t animHelper = nullptr, animWaiter = nullptr;
+struct AnimJob { const Cue* c; const AnimArgs* a; float tl; uint16_t lo, hi; };
+AnimJob animJob;
+
+void animPixels(const Cue& c, const AnimArgs& a, float tl, uint16_t lo, uint16_t hi) {
+  float dur = (float)a.clipMs, speed = (float)a.speed;
+  for (uint16_t i = lo; i < hi; i++) {
+    if (!inMask(i, c.zoneMask)) continue;
+    uint8_t z = zoneOf(i);
+    float r = pixels[i].r, g = pixels[i].g, b = pixels[i].b;
+    runAnim(a.anim, (float)(i - ZONE_FIRST[z]), (float)ZONE_LEDS[z], (float)z, tl, dur,
+            (float)pgm_read_byte(&PIX_POS[i][0]), (float)pgm_read_byte(&PIX_POS[i][1]), speed,
+            c.r, c.g, c.b, a.r2, a.g2, a.b2, r, g, b);
+    pixels[i].r = clampPx(r);
+    pixels[i].g = clampPx(g);
+    pixels[i].b = clampPx(b);
+  }
+}
+
+void animHelperTask(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    animPixels(*animJob.c, *animJob.a, animJob.tl, animJob.lo, animJob.hi);
+    xTaskNotifyGive(animWaiter);
+  }
+}
+
 void applyCustom(const Cue& c, uint32_t t) {
   AnimArgs a;
   memcpy_P(&a, &ANIM_ARGS[c.param], sizeof(AnimArgs));
   if (a.anim >= NUM_ANIMS) return;
   float tl = (float)(t - c.startMs + a.offsetMs);
-  for (uint16_t i = 0; i < NUM_PIXELS; i++) {
-    if (!inMask(i, c.zoneMask)) continue;
-    uint8_t z = zoneOf(i);
-    float r = pixels[i].r, g = pixels[i].g, b = pixels[i].b;
-    runAnim(a.anim, (float)(i - ZONE_FIRST[z]), (float)ZONE_LEDS[z], (float)z, tl, (float)a.clipMs,
-            (float)pgm_read_byte(&PIX_POS[i][0]), (float)pgm_read_byte(&PIX_POS[i][1]), (float)a.speed,
-            c.r, c.g, c.b, a.r2, a.g2, a.b2, r, g, b);
-    // Clamped like the preview (NaN gives 0).
-    pixels[i].r = r > 0 ? (r < 255 ? (uint8_t)r : 255) : 0;
-    pixels[i].g = g > 0 ? (g < 255 ? (uint8_t)g : 255) : 0;
-    pixels[i].b = b > 0 ? (b < 255 ? (uint8_t)b : 255) : 0;
+  if (animUniform(a.anim)) {
+    for (uint8_t z = 0; z < NUM_ZONES; z++) {
+      if (!(c.zoneMask & (1 << z))) continue;
+      uint16_t first = ZONE_FIRST[z];
+      uint16_t end = z == NUM_ZONES - 1 ? NUM_PIXELS : first + ZONE_LEDS[z];
+      if (end > NUM_PIXELS) end = NUM_PIXELS;
+      // Once for the whole segment. The code never reads r, g, b, so a channel still
+      // holding KEEP after the run wasn't set: those LEDs keep their colour.
+      const float KEEP = -1.0e30f;
+      float r = KEEP, g = KEEP, b = KEEP;
+      runAnim(a.anim, 0, (float)ZONE_LEDS[z], (float)z, tl, (float)a.clipMs, 0, 0, (float)a.speed,
+              c.r, c.g, c.b, a.r2, a.g2, a.b2, r, g, b);
+      bool setR = r != KEEP, setG = g != KEEP, setB = b != KEEP;
+      uint8_t vr = clampPx(r), vg = clampPx(g), vb = clampPx(b);
+      for (uint16_t i = first; i < end; i++) {
+        if (setR) pixels[i].r = vr;
+        if (setG) pixels[i].g = vg;
+        if (setB) pixels[i].b = vb;
+      }
+    }
+    return;
   }
+  if (!animHelper) { animPixels(c, a, tl, 0, NUM_PIXELS); return; }
+  // Split where half of the cue's LEDs are done.
+  uint16_t count = 0;
+  for (uint16_t i = 0; i < NUM_PIXELS; i++) if (inMask(i, c.zoneMask)) count++;
+  uint16_t mid = 0;
+  for (uint16_t seen = 0; mid < NUM_PIXELS && seen < count / 2; mid++) if (inMask(mid, c.zoneMask)) seen++;
+  animWaiter = xTaskGetCurrentTaskHandle();
+  animJob = { &c, &a, tl, mid, NUM_PIXELS };
+  xTaskNotifyGive(animHelper);
+  animPixels(c, a, tl, 0, mid);
+  ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 }
 
 void applyCue(const Cue& c, uint32_t t) {
@@ -391,6 +461,7 @@ void startWifi() {
   WiFi.setSleep(false);  // no modem sleep: packets arrive at once, not at the router's next DTIM beacon
   WiFi.setAutoReconnect(true);
   WiFi.begin(wifiJoinSsid, WIFI_PASSWORD);
+  WiFi.setTxPower(WIFI_TX_POWER);
   Serial.print(F("Wi-Fi: joining \"")); Serial.print(wifiJoinSsid); Serial.println(F("\""));
   if (udp.listen(LUMACUE_COSTUME_PORT)) {
     udp.onPacket([](AsyncUDPPacket& pkt) {
@@ -408,9 +479,57 @@ void startWifi() {
   }
 }
 
+// ---- Firmware update over Wi-Fi (OTA) ----
+// LumaCue's "Flash over Wi-Fi" sends a new build to this costume (espota, UDP/TCP port
+// OTA_PORT), protected by the hotspot password. Only between shows: never while one runs.
+// The first firmware with this still goes on by USB.
+const uint16_t OTA_PORT = 3232;
+bool otaStarted = false;            // tried to start it (once, after joining the Wi-Fi)
+bool otaOn      = false;            // listening for updates
+volatile bool rendering = false;    // renderTask is sending a frame to the LEDs
+
+void startOta() {
+  otaStarted = true;
+  if (!WIFI_PASSWORD[0]) { Serial.println(F("Wi-Fi update: off (the hotspot has no password to protect it)")); return; }
+  static char host[24];
+  snprintf(host, sizeof(host), "lumacue-dancer-%u", (unsigned)DANCER_ID);
+  ArduinoOTA.setHostname(host);
+  ArduinoOTA.setPort(OTA_PORT);
+  ArduinoOTA.setPassword(WIFI_PASSWORD);
+  ArduinoOTA.setMdnsEnabled(false);  // LumaCue knows the address from the hello
+  ArduinoOTA.onStart([]() {
+    // Runs in commsTask with stateLock held, so renderTask stops at its next frame.
+    // Let a frame being sent finish before the flash is written; the LEDs keep that frame.
+    uint32_t t0 = millis();
+    while (rendering && millis() - t0 < 200) delay(1);
+    delay(20);
+    Serial.println(F("Wi-Fi update: receiving new firmware (don't switch off)..."));
+  });
+  ArduinoOTA.onProgress([](unsigned int done, unsigned int total) {
+    static uint8_t last = 255;
+    uint8_t pct = total ? (uint8_t)((uint64_t)done * 100 / total) : 0;
+    if (pct / 25 != last / 25 || last == 255) { last = pct; Serial.print(F("Wi-Fi update: ")); Serial.print(pct); Serial.println(F(" %")); }
+  });
+  ArduinoOTA.onEnd([]() { Serial.println(F("Wi-Fi update: done, restarting with the new firmware")); });
+  ArduinoOTA.onError([](ota_error_t e) {
+    Serial.print(F("Wi-Fi update failed: "));
+    Serial.println(e == OTA_AUTH_ERROR ? F("wrong password (it is the hotspot password this costume was flashed with)")
+                 : e == OTA_BEGIN_ERROR ? F("not enough room for the new firmware")
+                 : e == OTA_CONNECT_ERROR ? F("couldn't connect back to LumaCue (firewall?)")
+                 : e == OTA_RECEIVE_ERROR ? F("the transfer broke off (weak signal?)")
+                 : F("couldn't finish writing it"));
+  });
+  ArduinoOTA.begin();
+  otaOn = true;
+  Serial.print(F("Wi-Fi update: ready on port ")); Serial.print(OTA_PORT); Serial.println(F(" (LumaCue: Flash over Wi-Fi)"));
+}
+
 // Called from commsTask (with stateLock held): Wi-Fi status and the hello.
 void serviceWifi() {
   bool up = WiFi.status() == WL_CONNECTED;
+  if (up && !otaStarted) startOta();
+  // A firmware update blocks this task (and the LEDs) for ~20 s: only when no show is running.
+  if (up && otaOn && state != ST_RUNNING) ArduinoOTA.handle();
   // Name not found: look (in the background) for a network with the same name apart from spaces/capitals.
   if (!up && wifiNotFound && !wifiScanning && millis() - wifiLookupMs > 15000) {
     wifiLookupMs = millis();
@@ -566,6 +685,14 @@ void setup() {
   Serial.begin(115200);
   Serial.println(LINK_MODE == LINK_WIFI ? F("LumaCue costume (ESP32, Wi-Fi router) - Powered by Aswin Samuel")
                                         : F("LumaCue costume (ESP32, ESP-NOW) - Powered by Aswin Samuel"));
+  {
+    esp_reset_reason_t r = esp_reset_reason();
+    Serial.print(F("Started after: "));
+    Serial.println(r == ESP_RST_POWERON ? F("power on") : r == ESP_RST_SW ? F("restart (new firmware or command)")
+                 : r == ESP_RST_BROWNOUT ? F("BROWNOUT - the power supply dipped (weak power bank, thin wires, or too many LEDs at once)")
+                 : r == ESP_RST_PANIC ? F("a crash") : r == ESP_RST_EXT ? F("reset button")
+                 : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? F("watchdog (the board hung)") : F("other"));
+  }
 
   buildZoneTable();
 #if LED_OUTPUT_I2S
@@ -687,6 +814,8 @@ void handleUsb(const char* s) {
     }
 #endif
 #if LINK_MODE == LINK_WIFI
+  } else if (!strcmp(s, "scan") && state == ST_RUNNING) {
+    Serial.println(F("scan: not while the show is running (it drops the Wi-Fi and pauses the LEDs). Send stop first."));
   } else if (!strcmp(s, "scan")) {
     // The networks this costume can see: check the show router's name, band and signal.
     Serial.println(F("Scanning Wi-Fi (2.4 GHz only; the ESP32 can't see 5 GHz)..."));
@@ -750,7 +879,9 @@ void printSegments() {
 // renderTask (core 1) draws a frame on a fixed FRAME_MS beat, so radio work
 // can't make the lights stutter. stateLock stops the two touching the show
 // state at the same time; FastLED.show() runs outside it.
-const uint8_t FRAME_MS = 10;  // 100 frames per second
+// 50 frames per second: a steady 20 ms beat that a full suit (about 1,900 LEDs) can keep.
+// At 10 ms the bigger suits missed frames now and then, which showed as jerky colour changes.
+const uint8_t FRAME_MS = 20;
 SemaphoreHandle_t stateLock;
 
 void commsTask(void*) {
@@ -814,7 +945,13 @@ void renderTask(void*) {
     drawLedCheck();
     xSemaphoreGive(stateLock);
     uint32_t t1 = micros();
+#if LINK_MODE == LINK_WIFI
+    rendering = true;   // a Wi-Fi update waits for this frame to finish
+#endif
     output();  // only this task touches pixels[]
+#if LINK_MODE == LINK_WIFI
+    rendering = false;
+#endif
     uint32_t t2 = micros();
     drawUsLast = t1 - t0;
     if (t1 - t0 > drawUsMax) drawUsMax = t1 - t0;
@@ -826,7 +963,9 @@ void renderTask(void*) {
 
 void startTasks() {
   stateLock = xSemaphoreCreateMutex();
-  xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 4096, nullptr, 2, nullptr, 0);
+  // 8 KB: a Wi-Fi firmware update runs in this task (ArduinoOTA's 1.4 KB buffer, MD5, TCP).
+  xTaskCreatePinnedToCore(commsTask, "lumacue-comms", 8192, nullptr, 2, nullptr, 0);
+  xTaskCreatePinnedToCore(animHelperTask, "lumacue-anim", 4096, nullptr, 3, &animHelper, 0);
   xTaskCreatePinnedToCore(renderTask, "lumacue-render", 4096, nullptr, 3, nullptr, 1);
   Serial.print(F("Tasks: radio on core 0, LEDs on core 1 every ")); Serial.print(FRAME_MS); Serial.println(F(" ms"));
 }

@@ -75,12 +75,15 @@ export type Board = 'nano' | 'esp32'
 /**
  * What each controller can hold. ESP32 (5 Dec 2026, core 3.3.12): the costume
  * sketch without its show is ~941 KB of the 1,280 KB app partition, and a cue is
- * 16 bytes, so ~20,000 cues fit; kept well below. Pixels: 1,500 WS2812B take
- * ~45 ms to send on one pin, so the 100 fps frame rate needs them spread over pins.
+ * 16 bytes, so ~20,000 cues fit; kept well below. Pixels: the I2S driver sends
+ * every strip at once, so the frame time follows the longest strip, not the total
+ * (3,200 LEDs on 10 pins = 320 per pin, ~10 ms); 3,200 pixels need ~10 KB of RAM.
+ * Dancer 1's suit (14 Dec 2026) has 1,915 LEDs and Dancer 2's 3,000; the old 1,500
+ * cap cut every strip.
  */
 export const BOARD_LIMITS: Record<Board, { maxZones: number; maxPixels: number; cueBudget: number }> = {
   nano: { maxZones: 3, maxPixels: 250, cueBudget: CUE_BUDGET },
-  esp32: { maxZones: 16, maxPixels: 1500, cueBudget: 15000 },
+  esp32: { maxZones: 16, maxPixels: 3200, cueBudget: 15000 },
 }
 
 const bit = (i: number) => 1 << i

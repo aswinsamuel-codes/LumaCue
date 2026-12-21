@@ -3,6 +3,7 @@ import { formatShowTime, makeId } from '@/lib/show/model'
 import type { ShowSection } from '@/lib/show/model'
 import { useShowStore } from '@/store/useShowStore'
 import { useCostumeStore } from '@/store/useCostumeStore'
+import { useEscape } from '@/lib/ui/use-escape'
 
 const input = 'bg-black/40 border border-white/10 rounded-md px-2 py-1 text-white text-xs focus:outline-none focus:border-purple-500/50'
 const btn = 'px-2.5 py-1.5 rounded-md border text-[11px] font-mono transition-all disabled:opacity-30'
@@ -14,6 +15,7 @@ const btnIdle = `${btn} bg-white/5 border-white/10 text-white/60 hover:bg-white/
  * decides which parts of the costume are allowed to light.
  */
 export default function SectionsDialog({ timeMs, onClose, onSeek }: { timeMs: number; onClose: () => void; onSeek: (ms: number) => void }) {
+  useEscape(onClose)
   const { project, setSections } = useShowStore()
   const zones = useCostumeStore((s) => s.zones)
   const sections = project.sections ?? []
@@ -39,7 +41,7 @@ export default function SectionsDialog({ timeMs, onClose, onSeek }: { timeMs: nu
   const parseSecs = (v: string) => Math.max(0, Math.min(project.lengthMs, Math.round(Number(v) * 1000) || 0))
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" onClick={onClose}>
       <div className="w-full max-w-3xl rounded-xl border border-white/10 bg-[#0f0f0f] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h4 className="text-white font-semibold">Sections</h4>

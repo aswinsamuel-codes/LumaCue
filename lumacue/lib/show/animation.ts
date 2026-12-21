@@ -44,10 +44,10 @@ const OUTPUT_NAMES = ['r', 'g', 'b'] as const
 
 /** Helpers: name → [C function, JS function, help]. */
 export const ANIM_HELPERS: Record<string, { c: string; js: string; help: string }> = {
-  sin: { c: 'sinf', js: 'Math.sin', help: 'sin(radians)' },
-  cos: { c: 'cosf', js: 'Math.cos', help: 'cos(radians)' },
+  sin: { c: 'lc_sin', js: 'Math.sin', help: 'sin(radians)' },
+  cos: { c: 'lc_cos', js: 'Math.cos', help: 'cos(radians)' },
   sqrt: { c: 'sqrtf', js: 'Math.sqrt', help: 'square root' },
-  pow: { c: 'powf', js: 'Math.pow', help: 'pow(a, b)' },
+  pow: { c: 'lc_pow', js: 'Math.pow', help: 'pow(a, b)' },
   floor: { c: 'floorf', js: 'Math.floor', help: 'round down' },
   ceil: { c: 'ceilf', js: 'Math.ceil', help: 'round up' },
   round: { c: 'roundf', js: '__round', help: 'nearest whole number' },
@@ -95,6 +95,21 @@ b = 0;
 `,
   },
   {
+    name: 'Fire wave (layers)',
+    code: `// Glowing fire in layers: a wave of heat rolls from the core out to the edge.
+// On the Karunya logo, Fire 1 (outer) … Fire 4 (core) are segments 0–3;
+// aim the clip at those four. The speed slider sets how fast the wave rolls.
+float layer = 3 - fmod(seg, 4);   // 0 = outer edge … 3 = core
+float ph = t / (1500.0 - speed * 12) * 6.283 + layer * 1.3;
+float w = 0.5 + 0.5 * sin(ph);
+float f = w * (0.65 + 0.35 * noise(i, t / 45));
+r = 255 * f;
+g = (35 + layer * 50) * f * f;
+b = 0;
+if (layer >= 3) b = 40 * f * f;
+`,
+  },
+  {
     name: 'Two-colour split',
     code: `// Left half colour 1, right half colour 2; the split swings side to side.
 float edge = 128 + 100 * sin(t / 400.0);
@@ -137,6 +152,13 @@ export const LIBRARY_KINDS: { id: LibraryKind; label: string; short: string; hel
 
 /** The library name without its group prefix (Cyber:, Stage:, Energy:, Calm:). */
 export const shortAnimName = (name: string) => name.replace(/^(Cyber|Stage|Energy|Calm): /, '')
+
+/**
+ * An animation that plays across the whole line: its code uses the dancer number, so each
+ * dancer lights their own part of it. It belongs on the All costumes track: on one dancer's
+ * track only that dancer would play their part and the rest of the line would stay dark.
+ */
+export const isLineWide = (code: string) => /\bdancers?\b/.test(code.replace(/\/\/[^\n]*/g, ''))
 
 /** Every ready-made animation, for the Animations library. */
 export const LIBRARY: { name: string; code: string; kind: LibraryKind }[] = EXAMPLES.map((e) => ({
@@ -494,6 +516,22 @@ export function parseAnimations(x: unknown): CustomAnimation[] {
   return out
 }
 
+/**
+ * True when the code lights every LED of a segment the same colour: it doesn't use the
+ * LED's place (i, x, y) and never reads the colour already there (r, g, b only appear as
+ * `r = …`). The ESP32 then works it out once per segment instead of once per LED.
+ */
+export function isUniformAnim(code: string): boolean {
+  const { toks, problems } = tokenize(code)
+  if (problems.length) return false
+  return toks.every((tk, k) => {
+    if (tk.k !== 'id') return true
+    if (tk.v === 'i' || tk.v === 'x' || tk.v === 'y') return false
+    if ((OUTPUT_NAMES as readonly string[]).includes(tk.v)) return toks[k + 1]?.v === '='
+    return true
+  })
+}
+
 /** C identifier for an animation in the firmware. */
 const cName = (k: number) => `anim_${k}`
 
@@ -516,13 +554,41 @@ export function animsBlock(indent: string, anims: CustomAnimation[]): string {
     ].join('\n')
   })
   const cases = anims.map((_, k) => `${I}    case ${k}: ${cName(k)}(i, n, seg, t, dur, x, y, speed, r1, g1, b1, r2, g2, b2, r, g, b); break;`)
+  const uniform = anims.flatMap((a, k) => (checkAnimation(a.code).c && isUniformAnim(a.code) ? [k] : []))
   return [
     `${I}// ANIMS begin`,
     `${I}// Custom animations written in LumaCue. Helpers they can use:`,
     `${I}inline float lc_min(float a, float b) { return a < b ? a : b; }`,
     `${I}inline float lc_max(float a, float b) { return a > b ? a : b; }`,
     `${I}inline float lc_clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }`,
-    `${I}inline float lc_wave(float p) { return 0.5f - 0.5f * cosf(6.28318531f * p); }`,
+    `${I}// sin / cos / wave from a 1024-step table (linear in between: within 0.000005 of sinf),`,
+    `${I}// many times faster than sinf on the ESP32.`,
+    `${I}float LC_SIN[1026];`,
+    `${I}struct LcSinInit { LcSinInit() { for (int k = 0; k < 1026; k++) LC_SIN[k] = sinf(k * (6.28318531f / 1024)); } } lcSinInit;`,
+    `${I}inline float lc_sint(float turns) {  // sin of a whole turn = 1`,
+    `${I}  if (!(fabsf(turns) < 1.0e6f)) return sinf(turns * 6.28318531f);  // NaN, huge: the slow way`,
+    `${I}  float p = (turns - floorf(turns)) * 1024;`,
+    `${I}  int k = (int)p;`,
+    `${I}  if (k > 1023) k = 1023;`,
+    `${I}  if (k < 0) k = 0;`,
+    `${I}  return LC_SIN[k] + (LC_SIN[k + 1] - LC_SIN[k]) * (p - k);`,
+    `${I}}`,
+    `${I}inline float lc_sin(float a) { return lc_sint(a * 0.159154943f); }`,
+    `${I}inline float lc_cos(float a) { return lc_sint(a * 0.159154943f + 0.25f); }`,
+    `${I}inline float lc_wave(float p) { return 0.5f - 0.5f * lc_sint(p + 0.25f); }`,
+    `${I}// pow: the same few pow(…) calls repeat for every LED (e.g. from the speed), so keep the last 4`,
+    `${I}// (one memory per core: both cores draw LEDs).`,
+    `${I}inline float lc_pow(float a, float b) {`,
+    `${I}  static float A[2][4], B[2][4], R[2][4];`,
+    `${I}  static uint8_t used[2] = { 0, 0 }, next[2] = { 0, 0 };`,
+    `${I}  uint8_t c = xPortGetCoreID() & 1;`,
+    `${I}  for (uint8_t k = 0; k < used[c]; k++) if (A[c][k] == a && B[c][k] == b) return R[c][k];`,
+    `${I}  float r = powf(a, b);`,
+    `${I}  A[c][next[c]] = a; B[c][next[c]] = b; R[c][next[c]] = r;`,
+    `${I}  next[c] = (next[c] + 1) & 3;`,
+    `${I}  if (used[c] < 4) used[c]++;`,
+    `${I}  return r;`,
+    `${I}}`,
     `${I}inline float lc_noise(float a, float b) {`,
     `${I}  int32_t h = (int32_t)((uint32_t)(int32_t)floorf(a) * 374761393u + (uint32_t)(int32_t)floorf(b) * 668265263u);`,
     `${I}  h = (int32_t)((uint32_t)(h ^ (int32_t)((uint32_t)h >> 13)) * 1274126177u);`,
@@ -544,6 +610,13 @@ export function animsBlock(indent: string, anims: CustomAnimation[]): string {
     `${I}  switch (which) {`,
     ...cases,
     `${I}    default: break;`,
+    `${I}  }`,
+    `${I}}`,
+    `${I}// Animations that light a whole segment one colour: worked out once per segment.`,
+    `${I}bool animUniform(uint8_t which) {`,
+    `${I}  switch (which) {`,
+    ...uniform.map((k) => `${I}    case ${k}: return true;`),
+    `${I}    default: return false;`,
     `${I}  }`,
     `${I}}`,
     `${I}// ANIMS end`,

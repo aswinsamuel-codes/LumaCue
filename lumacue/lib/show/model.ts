@@ -2,6 +2,8 @@ import { MAX_PATHS, MAX_PATH_POINTS, PLACEMENTS } from '@/lib/show/body'
 import type { Placement, StripPath } from '@/lib/show/body'
 import { parseAnimations } from '@/lib/show/animation'
 import type { CustomAnimation } from '@/lib/show/animation'
+import { parseMusicEdit } from '@/lib/show/music-edit'
+import type { MusicEdit } from '@/lib/show/music-edit'
 
 /**
  * LumaCue show file. A show is a list of clips on tracks: one track drives
@@ -46,6 +48,7 @@ export interface ShowProject {
   lengthMs: number
   audioName: string | null
   audioUrl?: string          // YouTube link when the music comes from YouTube
+  music?: MusicEdit          // the music moved or cut on the timeline (a music file only)
   clips: Clip[]
   sections?: ShowSection[]   // optional, so older show files still open
   animations?: CustomAnimation[]  // custom animations written in LumaCue (effect 'custom')
@@ -101,8 +104,10 @@ export function clipLabel(clip: Pick<Clip, 'effect' | 'anim'>, project: Pick<Sho
   return EFFECT_BY_ID[clip.effect].label
 }
 
-export function trackLabel(track: number) {
-  return track === ALL_DANCERS ? 'All costumes' : `Dancer ${track + 1}`
+export function trackLabel(track: number, props?: Props) {
+  if (track === ALL_DANCERS) return 'All costumes'
+  const prop = props?.[track]
+  return prop ? prop.name : `Dancer ${track + 1}`
 }
 
 export function makeId() {
@@ -148,7 +153,22 @@ export interface SavedCostume {
   brightness: number
   /** Each dancer's own LED counts and pins where their costume differs from the shared setup. */
   perDancer?: PerDancer
+  /** Performers that are props (the logo, the 40…): their own segments instead of the suit's. */
+  props?: Props
 }
+
+/**
+ * A prop performer: a board with LED lines on it (no body), its own ESP32 and
+ * segments. Drawn lines use the same 100 × 200 front-view box as a costume.
+ * Its LED counts and pins can still be changed per dancer (perDancer).
+ */
+export interface PropSetup {
+  kind: string
+  name: string
+  zones: SavedCostume['zones']
+}
+/** By performer index (0 = the first track). */
+export type Props = Record<number, PropSetup>
 
 /** One dancer's own value for a segment; anything left out comes from the shared setup. */
 export interface DancerSegment { leds?: number; pin?: number }
@@ -156,10 +176,12 @@ export interface DancerSegment { leds?: number; pin?: number }
 export type PerDancer = Record<number, Record<string, DancerSegment>>
 
 /** The segments of one dancer's costume: the shared setup with that dancer's own LED counts and pins. */
-export function zonesForDancer<Z extends { id: string; leds: number; pin?: number }>(zones: Z[], perDancer: PerDancer | undefined, dancer: number): Z[] {
+export function zonesForDancer<Z extends { id: string; leds: number; pin?: number }>(zones: Z[], perDancer: PerDancer | undefined, dancer: number, props?: Props): Z[] {
+  // A prop has its own segments (same fields as a costume zone).
+  const list = props?.[dancer] ? (props[dancer].zones as unknown as Z[]) : zones
   const own = perDancer?.[dancer]
-  if (!own) return zones
-  return zones.map((z) => {
+  if (!own) return list
+  return list.map((z) => {
     const o = own[z.id]
     if (!o) return z
     return { ...z, ...(o.leds !== undefined ? { leds: o.leds } : {}), ...(o.pin !== undefined ? { pin: o.pin } : {}) }
@@ -234,7 +256,24 @@ export function parseCostume(x: unknown): SavedCostume | null {
     }),
     brightness,
     ...(r.perDancer ? { perDancer: parsePerDancer(r.perDancer) } : {}),
+    ...(r.props ? { props: parseProps(r.props) } : {}),
   }
+}
+
+/** Prop performers from a file or storage: each kept only if its segments can be used. */
+export function parseProps(x: unknown, maxDancers = 50): Props {
+  const out: Props = {}
+  if (!x || typeof x !== 'object') return out
+  for (const [dk, v] of Object.entries(x as Record<string, unknown>)) {
+    const d = Number(dk)
+    const r = (v ?? {}) as { kind?: unknown; name?: unknown; zones?: unknown }
+    if (!Number.isInteger(d) || d < 0 || d >= maxDancers || typeof r.name !== 'string' || !r.name.trim()) continue
+    // A prop's segments pass the same checks as a costume's (and the firmware's 16-segment limit).
+    const zones = parseCostume({ zones: Array.isArray(r.zones) ? r.zones.slice(0, 16) : r.zones })?.zones
+    if (!zones) continue
+    out[d] = { kind: typeof r.kind === 'string' ? r.kind.slice(0, 20) : 'prop', name: r.name.trim().slice(0, 40), zones }
+  }
+  return out
 }
 
 const EFFECT_IDS = new Set<string>([...EFFECTS.map((e) => e.id), 'custom'])
@@ -322,7 +361,7 @@ export function parseShowProject(x: unknown): ParseResult {
   let costume: SavedCostume | undefined
   if (raw.costume !== undefined) {
     costume = parseCostume(raw.costume) ?? undefined
-    if (!costume) warnings.push("The costume setup saved in the file couldn't be read; keeping this browser's")
+    if (!costume) warnings.push("The costume setup saved in the file couldn't be read; keeping the current one")
   }
 
   return {
@@ -336,6 +375,7 @@ export function parseShowProject(x: unknown): ParseResult {
       lengthMs,
       audioName: typeof raw.audioName === 'string' ? raw.audioName : null,
       ...(typeof raw.audioUrl === 'string' && /^https:\/\//.test(raw.audioUrl) ? { audioUrl: raw.audioUrl } : {}),
+      ...(parseMusicEdit(raw.music) ? { music: parseMusicEdit(raw.music)! } : {}),
       clips,
       ...(sections.length ? { sections: sections.sort((a, b) => a.startMs - b.startMs) } : {}),
       ...(animations.length ? { animations } : {}),

@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildLayout, drawSilhouette } from '@/lib/show/body'
 import type { CostumeLayout } from '@/lib/show/body'
 import { frameMilliamps, renderDancer } from '@/lib/show/render'
+import { CURRENT_LIMIT_MA } from '@/lib/show/checklist'
 import { zonesForDancer } from '@/lib/show/model'
+import { drawPropBoard } from '@/lib/show/props'
 import type { ShowProject } from '@/lib/show/model'
 import { benchPixelCount, benchPositions, benchVisibleColor, benchZoneLeds, compileBenchCues, renderBench } from '@/lib/show/bench'
 import { useCostumeStore } from '@/store/useCostumeStore'
@@ -15,7 +17,6 @@ export type CostumeView = BenchOutput | 'esp32'
 const viewOutput = (v: CostumeView): BenchOutput => (v === 'esp32' ? 'strip' : v)
 const viewBoard = (v: CostumeView): Board => (v === 'esp32' ? 'esp32' : 'nano')
 
-const CURRENT_LIMIT_MA = 1000
 
 interface Props {
   project: ShowProject
@@ -106,7 +107,8 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
   // Each dancer's costume as set up (their own LED counts where they differ from the shared setup).
   const costumeZones = useCostumeStore((s) => s.zones)
   const perDancer = useCostumeStore((s) => s.perDancer)
-  const dancerZones = useMemo(() => Array.from({ length: project.dancers }, (_, d) => zonesForDancer(costumeZones, perDancer, d)), [project.dancers, costumeZones, perDancer])
+  const props = useCostumeStore((s) => s.props)
+  const dancerZones = useMemo(() => Array.from({ length: project.dancers }, (_, d) => zonesForDancer(costumeZones, perDancer, d, props)), [project.dancers, costumeZones, perDancer, props])
   const layouts = useMemo(
     () => dancerZones.map((zs) => (zs === costumeZones && costumeZones.length === layout.zones.length ? layout : buildLayout(zs))),
     [dancerZones, costumeZones, layout],
@@ -114,8 +116,8 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
   const zoneLeds = useMemo(() => layouts.map((l) => l.zones.map((z) => z.count)), [layouts])
   // Compile once per show edit, not per frame.
   const benchCues = useMemo(
-    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, zoneIds, d, viewOutput(bench), viewBoard(bench)).cues) : null),
-    [bench, project, zoneIds],
+    () => (bench ? Array.from({ length: project.dancers }, (_, d) => compileBenchCues(project, props[d] ? dancerZones[d].map((z) => z.id) : zoneIds, d, viewOutput(bench), viewBoard(bench)).cues) : null),
+    [bench, project, zoneIds, props, dancerZones],
   )
   const benchPx = useMemo(
     () => new Uint8Array(Math.max(0, ...zoneLeds.map((zl) => benchPixelCount(viewOutput(bench ?? 'strip'), zl, viewBoard(bench ?? 'strip')))) * 3),
@@ -158,8 +160,10 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     const f = frame.current
     const dancers = view === 'single' ? [Math.min(focusDancer, project.dancers - 1)] : Array.from({ length: project.dancers }, (_, i) => i)
     const { cols, rows } = grid(dancers.length, view)
+    // The stage toolbar floats over the top of the canvas; the captions sit along the bottom.
+    const TOP = 40, BOTTOM = bench ? 30 : 16
     const cellW = size.w / cols
-    const cellH = size.h / rows
+    const cellH = Math.max(60, size.h - TOP - BOTTOM) / rows
     const s = Math.min(cellW / 115, (cellH - 22) / 205)
     let peak = 0
 
@@ -173,13 +177,14 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
       peak = Math.max(peak, mA)
 
       const cx = (k % cols) * cellW + cellW / 2
-      const top = Math.floor(k / cols) * cellH + 6
+      const top = TOP + Math.floor(k / cols) * cellH
 
       ctx.save()
       ctx.translate(cx - 50 * s, top)
       ctx.scale(s, s)
       if (!xray) {
-        if (designImg) drawDesign(ctx, designImg.img, designImg.invert)
+        if (props[d]) drawPropBoard(ctx, dancerZones[d])
+        else if (designImg) drawDesign(ctx, designImg.img, designImg.invert)
         else drawSilhouette(ctx)
       }
 
@@ -227,7 +232,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
       ctx.font = '10px ui-monospace, monospace'
       ctx.textAlign = 'center'
       ctx.fillStyle = d === focusDancer && view === 'all' ? '#d8b4fe' : 'rgba(255,255,255,0.45)'
-      ctx.fillText(`Dancer ${d + 1}`, cx, top + 205 * s + 10)
+      ctx.fillText(props[d] ? props[d].name : `Dancer ${d + 1}`, cx, top + 205 * s + 10)
       ctx.fillStyle = mA > CURRENT_LIMIT_MA ? '#f87171' : 'rgba(255,255,255,0.25)'
       ctx.fillText(ledRange[0] !== ledRange[1] ? `${L.total} LEDs · ${Math.round(mA)} mA` : `${Math.round(mA)} mA`, cx, top + 205 * s + 21)
     })
@@ -235,7 +240,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
     ctx.textAlign = 'left'
     ctx.font = '10px ui-monospace, monospace'
     ctx.fillStyle = peak > CURRENT_LIMIT_MA ? '#f87171' : 'rgba(255,255,255,0.35)'
-    ctx.fillText(`${ledRange[0] === ledRange[1] ? ledRange[0] : `${ledRange[0]}–${ledRange[1]}`} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, 16)
+    ctx.fillText(`${ledRange[0] === ledRange[1] ? ledRange[0] : `${ledRange[0]}–${ledRange[1]}`} LEDs/costume · peak draw now ≈ ${Math.round(peak)} mA at ${brightness}% cap`, 10, bench ? size.h - 20 : size.h - 6)
     if (bench) {
       // Counts of the dancer in focus (they can differ per dancer).
       const fd = Math.max(0, Math.min(focusDancer, project.dancers - 1))
@@ -246,7 +251,7 @@ export default function StageCanvas({ project, layout, timeMs, view, focusDancer
         ? `COSTUME VIEW · what the ESP32 firmware lights: ${who}${benchZoneLeds(zl, 'esp32').length} segments, ${benchZoneLeds(zl, 'esp32').reduce((a, b) => a + b, 0)} LEDs (${benchZoneLeds(zl, 'esp32').join('/')})`
         : `COSTUME VIEW · what the bench firmware lights (${bench === '5mm' ? '5 mm red/green LEDs, 1 per zone' : `WS2812B, zones ${benchZoneLeds(zl).join('/')} LEDs`}; zones after the 3rd stay dark)`, 10, size.h - 8)
     }
-  }, [project, layout, layouts, ledRange, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos, designImg])
+  }, [project, layout, layouts, ledRange, timeMs, view, focusDancer, brightness, xray, dark, size, bench, benchCues, benchPx, zoneLeds, benchPos, designImg, props, dancerZones])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (view === 'single' || !onPickDancer) return

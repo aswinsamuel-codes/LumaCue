@@ -9,6 +9,8 @@ import { zonesForDancer } from '@/lib/show/model'
 import { DEFAULT_PIN } from '@/lib/show/esp32-pins'
 import HotspotSettings from '@/components/costume/HotspotSettings'
 import { useFirmwareBuilder } from '@/lib/show/use-firmware-builder'
+import { PROP_TEMPLATES } from '@/lib/show/props'
+import type { PropSetup } from '@/lib/show/model'
 
 export const MAX_DANCERS = 12
 
@@ -20,7 +22,7 @@ export const MAX_DANCERS = 12
 export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
   const setProject = useShowStore((s) => s.setProject)
-  const { zones, perDancer, setDancerSegment, link, setLink } = useCostumeStore()
+  const { zones, perDancer, props, setProp, setDancerSegment, link, setLink } = useCostumeStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const { flashFiles, flashBlocked, recordFirmware } = useFirmwareBuilder()
   // The new dancer's index, fixed when the dialog opens.
@@ -42,7 +44,11 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
   }
   // Start from Dancer 1 (also clears anything left over from a dancer removed earlier).
   useEffect(() => {
-    const t = setTimeout(() => copyFrom(dancers > 0 ? 0 : 'all'), 0)
+    const t = setTimeout(() => {
+      // A prop left at this number by an earlier show is not the new suit.
+      if (useCostumeStore.getState().props[dancer]) setProp(dancer, null)
+      copyFrom(dancers > 0 && !useCostumeStore.getState().props[0] ? 0 : 'all')
+    }, 0)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -62,8 +68,9 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
     if (link !== 'wifi') setLink({ link: 'wifi' })
     // Read the store now: a Duplicate sets the counts and pins just before this.
     const now = useCostumeStore.getState()
-    const zs = zonesForDancer(now.zones, now.perDancer, dancer)
-    addLog('ACTION', `Dancer ${dancer + 1} added${copyOf !== null ? ` as a copy of Dancer ${copyOf + 1}` : ''}: ${zs.length} segments, ${zs.reduce((n, z) => n + z.leds, 0)} LEDs`)
+    const zs = zonesForDancer(now.zones, now.perDancer, dancer, now.props)
+    const who = now.props[dancer] ? `${now.props[dancer].name} (prop, performer ${dancer + 1})` : `Dancer ${dancer + 1}`
+    addLog('ACTION', `${who} added${copyOf !== null ? ` as a copy of Dancer ${copyOf + 1}` : ''}: ${zs.length} segments, ${zs.reduce((n, z) => n + z.leds, 0)} LEDs`)
     setStep('firmware')
   }
 
@@ -75,7 +82,17 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
     add(src)
   }
 
-  const zs = zonesForDancer(zones, perDancer, dancer)
+  // A prop (logo, 40…): its own board, segments and ESP32, on the next performer number.
+  const addProp = (t: PropSetup) => {
+    for (const z of zones) setDancerSegment(dancer, z.id, { leds: null, pin: null })
+    setProp(dancer, structuredClone(t))
+    add()
+  }
+
+  const prop = props[dancer]
+  // Only suits can be copied to a new suit (a prop has other segments).
+  const suits = Array.from({ length: dancers }, (_, d) => d).filter((d) => !props[d])
+  const zs = zonesForDancer(zones, perDancer, dancer, props)
   const leds = zs.reduce((n, z) => n + z.leds, 0)
 
   return (
@@ -90,13 +107,13 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
 
         {step === 'costume' ? (
           <>
-            {dancers > 0 && (
+            {suits.length > 0 && (
               <div className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] p-3">
                 <p className="text-emerald-100/90 text-[11px] mb-2">
                   <b>Same suit, wired to the same pins?</b> Duplicate a dancer: Dancer {dancer + 1} gets exactly their LED counts and pins, and you go straight to flashing.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {Array.from({ length: dancers }, (_, d) => (
+                  {suits.map((d) => (
                     <button key={d} onClick={() => duplicate(d)} className="rounded-md border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-[11px] text-emerald-100 hover:bg-emerald-500/30">
                       ⧉ Duplicate Dancer {d + 1} as Dancer {dancer + 1}
                     </button>
@@ -104,6 +121,20 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
             )}
+            <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.07] p-3">
+              <p className="text-amber-100/90 text-[11px] mb-2">
+                <b>A prop with its own ESP32?</b> Add it as performer {dancer + 1}: it gets its own LED lines on the stage and its own row on the timeline.
+                Whole-costume clips on All costumes light it too; clips for suit parts (hat, gloves…) skip it.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {PROP_TEMPLATES.map((t) => (
+                  <button key={t.kind} onClick={() => addProp(t)} className="rounded-md border border-amber-500/50 bg-amber-500/20 px-3 py-1.5 text-[11px] text-amber-100 hover:bg-amber-500/30"
+                    title={`${t.zones.length} segments: ${t.zones.map((z) => z.name).join(', ')}`}>
+                    ＋ {t.name} prop
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="text-white/40 text-[10px] font-mono mb-1">OR SET UP THIS SUIT&apos;S OWN COUNTS AND PINS</p>
             <p className="text-white/50 text-[11px] mb-3">
               Count the LEDs on each strip of the new suit and pick the GPIO pin each data wire goes to. The suit gets the same segments as the others
@@ -111,7 +142,7 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
             </p>
             <div className="flex flex-wrap items-center gap-2 mb-3 text-[11px] font-mono">
               <span className="text-white/40">START FROM</span>
-              {Array.from({ length: dancers }, (_, d) => (
+              {suits.map((d) => (
                 <button key={d} onClick={() => copyFrom(d)} className={chip(from === d)}>Dancer {d + 1}</button>
               ))}
               <button onClick={() => copyFrom('all')} className={chip(from === 'all')} title="The shared setup every costume starts with">All dancers&apos; setup</button>
@@ -131,6 +162,12 @@ export default function AddDancerDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
+            {prop && (
+              <p className="text-amber-200/90 text-[11px] font-mono mb-2">
+                ✓ {prop.name} added as performer {dancer + 1}: {zs.length} segments, {leds} LEDs. The LED counts and pins are first guesses:
+                set the real ones under ⚙ Costume setup → {prop.name.toUpperCase()} before flashing.
+              </p>
+            )}
             {copiedFrom !== null && (
               <p className="text-emerald-300/90 text-[11px] font-mono mb-2">✓ Dancer {dancer + 1} added as a copy of Dancer {copiedFrom + 1}: same {zs.length} segments, {leds} LEDs and pins.</p>
             )}

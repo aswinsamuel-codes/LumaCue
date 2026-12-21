@@ -1,3 +1,5 @@
+import { isEdited } from '@/lib/show/music-edit'
+import type { MusicEdit } from '@/lib/show/music-edit'
 import { create } from 'zustand'
 import { ALL_DANCERS, makeId, parseShowProject, starterProject } from '@/lib/show/model'
 import type { Clip, EffectId, ShowProject, ShowSection } from '@/lib/show/model'
@@ -6,11 +8,15 @@ import type { SpreadOrder } from '@/lib/show/spread'
 import type { CustomAnimation } from '@/lib/show/animation'
 import { MAX_ANIMATIONS, MAX_NAME_LENGTH } from '@/lib/show/animation'
 import { clipsWithoutDancer } from '@/lib/show/dancers'
+import { splitClip, trimClip } from '@/lib/show/trim'
+import type { TrimEdge } from '@/lib/show/trim'
 
 /** What undo/redo restores: the clips and the sections. */
 interface Snapshot {
   clips: Clip[]
   sections?: ShowSection[]
+  music?: MusicEdit
+  lengthMs?: number
 }
 
 const STORAGE_KEY = 'lumacue.show.v1'
@@ -58,6 +64,9 @@ interface ShowState {
 
   selectClip: (id: string | null) => void
   selectTrack: (track: number) => void
+  /** The music is selected on the timeline: the side panel shows its cut options. */
+  musicSelected: boolean
+  selectMusic: (on: boolean) => void
   /** anim: the custom animation to play (effect 'custom'). */
   addClip: (track: number, startMs: number, effect?: EffectId, anim?: string) => void
   /** New custom animation; returns its id, or null if the show already has the most allowed. */
@@ -68,7 +77,13 @@ interface ShowState {
   updateClip: (id: string, patch: Partial<Omit<Clip, 'id'>>) => void
   deleteClip: (id: string) => void
   duplicateClip: (id: string) => void
+  /** Move the clip's start or end to the playhead (one undo step); false if the playhead isn't inside the clip. */
+  trimClip: (id: string, edge: TrimEdge, atMs: number) => boolean
+  /** Cut the clip in two at the playhead (one undo step); the second half is selected. False if the playhead isn't inside it. */
+  splitClip: (id: string, atMs: number) => boolean
   setProject: (patch: Partial<Omit<ShowProject, 'version' | 'clips'>>) => void
+  /** Move or cut the music on the timeline (one undo step); null puts the whole song back at 0:00. */
+  setMusic: (music: MusicEdit | null, lengthMs?: number) => void
   replaceProject: (project: ShowProject) => void
   /** Take a dancer out of the show: their clips go, later dancers move up one. Clears undo (it can't be undone). */
   removeDancer: (dancer: number) => void
@@ -86,11 +101,18 @@ export const useShowStore = create<ShowState>((set, get) => {
     set({ project, ...extra })
     saveSoon(project)
   }
-  const snapshot = (): Snapshot => ({ clips: get().project.clips, sections: get().project.sections })
+  const snapshot = (): Snapshot => ({ clips: get().project.clips, sections: get().project.sections, music: get().project.music, lengthMs: get().project.lengthMs })
   const restore = (snap: Snapshot, extra: Partial<ShowState>) => {
-    const { sections: _old, ...rest } = get().project
+    const { sections: _old, music: _oldMusic, ...rest } = get().project
     void _old
-    const project: ShowProject = snap.sections ? { ...rest, clips: snap.clips, sections: snap.sections } : { ...rest, clips: snap.clips }
+    // Undoing a music move or cut also puts back the show length it changed (other steps leave the length alone).
+    const musicChanged = JSON.stringify(snap.music ?? null) !== JSON.stringify(_oldMusic ?? null)
+    const project: ShowProject = {
+      ...rest, clips: snap.clips,
+      ...(musicChanged && snap.lengthMs ? { lengthMs: snap.lengthMs } : {}),
+      ...(snap.sections ? { sections: snap.sections } : {}),
+      ...(snap.music ? { music: snap.music } : {}),
+    }
     set({ project, ...extra })
     saveSoon(project)
   }
@@ -98,6 +120,8 @@ export const useShowStore = create<ShowState>((set, get) => {
   return {
     project: loadSaved(),
     selectedClipId: null,
+    musicSelected: false,
+    selectMusic: (on) => set(on ? { musicSelected: true, selectedClipId: null } : { musicSelected: false }),
     selectedTrack: ALL_DANCERS,
     lastEffect: 'solid',
     lastColor: '#00E5FF',
@@ -129,7 +153,7 @@ export const useShowStore = create<ShowState>((set, get) => {
 
     selectClip: (id) => {
       const clip = get().project.clips.find((c) => c.id === id)
-      set(clip ? { selectedClipId: id, selectedTrack: clip.track } : { selectedClipId: null })
+      set(clip ? { selectedClipId: id, selectedTrack: clip.track, musicSelected: false } : { selectedClipId: null, musicSelected: false })
     },
 
     selectTrack: (track) => set({ selectedTrack: track }),
@@ -204,6 +228,37 @@ export const useShowStore = create<ShowState>((set, get) => {
       get().checkpoint()
       const copy = { ...c, id: makeId(), startMs: Math.min(c.startMs + c.durationMs, get().project.lengthMs - 100) }
       commit([...get().project.clips, copy], { selectedClipId: copy.id })
+    },
+
+    trimClip: (id, edge, atMs) => {
+      const c = get().project.clips.find((x) => x.id === id)
+      const patch = c && trimClip(c, edge, atMs)
+      if (!patch) return false
+      get().checkpoint()
+      commit(get().project.clips.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+      return true
+    },
+
+    splitClip: (id, atMs) => {
+      const c = get().project.clips.find((x) => x.id === id)
+      const halves = c && splitClip(c, atMs, makeId())
+      if (!halves) return false
+      get().checkpoint()
+      commit([...get().project.clips.filter((x) => x.id !== id), ...halves], { selectedClipId: halves[1].id })
+      return true
+    },
+
+    setMusic: (music, lengthMs) => {
+      get().checkpoint()
+      const { music: _old, ...rest } = get().project
+      void _old
+      const project: ShowProject = {
+        ...rest,
+        ...(isEdited(music ?? undefined) ? { music: music! } : {}),
+        ...(lengthMs !== undefined ? { lengthMs: Math.max(1000, Math.round(lengthMs)) } : {}),
+      }
+      set({ project })
+      saveSoon(project)
     },
 
     setProject: (patch) => {

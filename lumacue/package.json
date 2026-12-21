@@ -1,6 +1,6 @@
 {
   "name": "pov-stage",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Light shows for LED dance costumes",
   "author": "Aswin Samuel",
@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "tsc --noEmit && eslint . && vitest run",
+    "release": "node scripts/release.cjs",
     "build:standalone": "next build && node desktop/prepare-standalone.cjs"
   },
   "dependencies": {

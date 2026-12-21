@@ -18,6 +18,7 @@ const APP_DIR = path.join(__dirname, '..')
 // Dev mode only from an unpackaged checkout, so an installed app can't be pointed at another server.
 const DEV_URL = app.isPackaged ? '' : (process.env.LUMACUE_DEV_URL || (process.argv.includes('--dev') ? 'http://localhost:3000' : ''))
 const MIN_SPLASH_MS = 2200
+const APP_PORT = 47321
 
 let appOrigin = ''
 let mainWindow = null
@@ -74,10 +75,12 @@ async function startServer() {
     res.setHeader('Referrer-Policy', 'no-referrer')
     handle(req, res)
   })
-  await new Promise((resolve, reject) => {
+  // A fixed port, so the app has the same address every launch; a free one if something else has it.
+  const listen = (p) => new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
+    server.listen(p, '127.0.0.1', resolve)
   })
+  try { await listen(APP_PORT) } catch { server.removeAllListeners('error'); await listen(0) }
   port = server.address().port
   return `http://127.0.0.1:${port}`
 }

@@ -10,6 +10,7 @@ import { useDashboardStore } from '@/store/useDashboardStore'
 import type { LogType } from '@/store/useDashboardStore'
 import { PLACEMENTS } from '@/lib/show/body'
 import { parseCostume } from '@/lib/show/model'
+import type { PropSetup, Props } from '@/lib/show/model'
 import type { DancerSegment, PerDancer } from '@/lib/show/model'
 import { COSTUME_TEMPLATES } from '@/lib/show/templates'
 import { withoutDancer } from '@/lib/show/dancers'
@@ -28,6 +29,10 @@ interface CostumeState {
   zones: CostumeZone[]
   /** Each dancer's own LED counts and pins (measured on their costume); see zonesForDancer. */
   perDancer: PerDancer
+  /** Performers that are props (logo, 40…) with their own segments; see zonesForDancer. */
+  props: Props
+  /** Make performer `dancer` a prop (its own segments, counts and pins), or with null a costume again. */
+  setProp: (dancer: number, prop: PropSetup | null) => void
   /** Set (or with null, go back to the shared value for) one dancer's LED count or pin on a segment. */
   setDancerSegment: (dancer: number, zoneId: string, patch: { leds?: number | null; pin?: number | null }) => void
   /** Forget a removed dancer's own counts and pins; later dancers' move down one. */
@@ -78,7 +83,7 @@ interface CostumeState {
   updateZone: (id: string, patch: Partial<Omit<CostumeZone, 'id'>>) => void
   deleteZone: (id: string) => void
   /** Replace every zone, e.g. from a costume template (each dancer's own values are cleared unless given). */
-  setZones: (zones: CostumeZone[], label?: string, perDancer?: PerDancer) => void
+  setZones: (zones: CostumeZone[], label?: string, perDancer?: PerDancer, props?: Props) => void
   setBrightness: (v: number) => void
   connectBase: (port?: SerialPortLike) => Promise<void>
   connectSimulator: () => Promise<void>
@@ -225,13 +230,13 @@ function loadLink(): { link: 'wifi' | 'espnow'; wifiSsid: string; wifiPassword: 
 }
 
 /** Costume setup saved in this browser (same checks as a show file's); defaults if missing or damaged. */
-function loadCostume(): { zones: CostumeZone[]; brightness: number; perDancer: PerDancer } {
+function loadCostume(): { zones: CostumeZone[]; brightness: number; perDancer: PerDancer; props: Props } {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(COSTUME_KEY) : null
     const saved = raw ? parseCostume(JSON.parse(raw)) : null
-    return saved ? { perDancer: {}, ...saved } : { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
+    return saved ? { perDancer: {}, props: {}, ...saved } : { zones: DEFAULT_ZONES, brightness: 25, perDancer: {}, props: {} }
   } catch {
-    return { zones: DEFAULT_ZONES, brightness: 25, perDancer: {} }
+    return { zones: DEFAULT_ZONES, brightness: 25, perDancer: {}, props: {} }
   }
 }
 
@@ -296,8 +301,17 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     if (zone) log('WARN', `${zone.name} removed`)
   },
 
-  setZones: (zones, label, perDancer = {}) => {
-    set({ zones, perDancer })
+  setZones: (zones, label, perDancer, props) => {
+    set((s) => {
+      // A show file brings its own props; anything else changes the suits only, so a prop keeps its own counts and pins.
+      if (props) return { zones, perDancer: perDancer ?? {}, props }
+      const next: PerDancer = { ...(perDancer ?? {}) }
+      for (const d of Object.keys(s.props).map(Number)) {
+        if (s.perDancer[d]) next[d] = s.perDancer[d]
+        else delete next[d]
+      }
+      return { zones, perDancer: next }
+    })
     log('ACTION', `Costume set up${label ? ` (${label})` : ''}: ${zones.length} zones, ${zones.reduce((n, z) => n + z.leds, 0)} LEDs`)
   },
 
@@ -320,7 +334,20 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
     })
   },
 
-  removeDancerSetup: (dancer) => set((s) => ({ perDancer: withoutDancer(s.perDancer, dancer) })),
+  removeDancerSetup: (dancer) => set((s) => ({ perDancer: withoutDancer(s.perDancer, dancer), props: withoutDancer(s.props, dancer) })),
+
+  setProp: (dancer, prop) => {
+    set((s) => {
+      const props = { ...s.props }
+      if (prop) props[dancer] = prop
+      else delete props[dancer]
+      // Counts and pins set for what this performer was before don't apply any more.
+      const perDancer = { ...s.perDancer }
+      delete perDancer[dancer]
+      return { props, perDancer }
+    })
+    if (prop) log('ACTION', `${prop.name} set up as a prop: ${prop.zones.length} segments, ${prop.zones.reduce((n, z) => n + z.leds, 0)} LEDs`)
+  },
 
   resetDancer: (dancer) => {
     set((s) => {
@@ -463,8 +490,8 @@ export const useCostumeStore = create<CostumeState>((set, get) => ({
 
 // Keep Costume setup across reloads (sections and firmware downloads refer to these zone ids).
 useCostumeStore.subscribe((s, prev) => {
-  if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer) return
-  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer })) } catch { /* storage blocked */ }
+  if (s.zones === prev.zones && s.brightness === prev.brightness && s.perDancer === prev.perDancer && s.props === prev.props) return
+  try { window.localStorage.setItem(COSTUME_KEY, JSON.stringify({ zones: s.zones, brightness: s.brightness, perDancer: s.perDancer, props: s.props })) } catch { /* storage blocked */ }
 })
 
 /** Load the costume setup saved in this browser again (after a different person signs in). */

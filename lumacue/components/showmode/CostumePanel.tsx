@@ -13,12 +13,12 @@ import { MAX_DANCERS } from '@/components/costume/AddDancerDialog'
  */
 export default function CostumePanel({ firmware, onSetup, onAdd, onRemove }: { firmware: { dancer: number; state: FirmwareState }[]; onSetup: (dancer: number) => void; onAdd?: () => void; onRemove?: (dancer: number) => void }) {
   const dancers = useShowStore((s) => s.project.dancers)
-  const { zones, perDancer, baseKind, costumes } = useCostumeStore()
+  const { zones, perDancer, props, baseKind, costumes } = useCostumeStore()
 
   return (
     <div className="grid gap-2 p-3 content-start overflow-y-auto h-full" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
       {Array.from({ length: dancers }, (_, d) => {
-        const zs = zonesForDancer(zones, perDancer, d)
+        const zs = zonesForDancer(zones, perDancer, d, props)
         const leds = zs.reduce((n, z) => n + z.leds, 0)
         const pins = new Set(segmentPins(zs.map((z) => z.pin), zs.length)).size
         const pinErrors = checkPins(zs).filter((x) => x.level === 'error').length
@@ -38,8 +38,8 @@ export default function CostumePanel({ firmware, onSetup, onAdd, onRemove }: { f
             <div className="flex items-center justify-between mb-2 gap-2">
               <span className="text-white text-sm font-semibold">Dancer {d + 1}</span>
               {baseKind === 'wifi' && (
-                <span className={`text-[10px] font-mono ${c?.online ? (c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
-                  {c?.online ? `● ${c.state} · ${c.rssi} dBm` : '○ not online'}
+                <span className={`text-[10px] font-mono ${c?.online ? (c.kind !== 'studio' && c.rssi < -75 ? 'text-yellow-300' : 'text-green-300') : 'text-red-300/70'}`}>
+                  {c?.online ? `● ${c.state} · ${c.kind === 'studio' ? 'Studio suit' : `${c.rssi} dBm`}` : '○ not online'}
                 </span>
               )}
             </div>

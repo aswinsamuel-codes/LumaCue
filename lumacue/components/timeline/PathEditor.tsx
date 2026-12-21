@@ -48,7 +48,7 @@ export default function PathEditor({ zone, allZones, onChange, onLeds, onClose }
 
   // Portal to <body>: the Costume setup panel's backdrop blur would otherwise trap this fixed dialog.
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 overflow-auto" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 overflow-auto" onClick={onClose}>
       <div className="w-full max-w-2xl rounded-xl border border-white/10 bg-[#0f0f0f] p-4 flex gap-4" onClick={(e) => e.stopPropagation()}>
         <div className="shrink-0">
           <div className="flex gap-1 mb-2">

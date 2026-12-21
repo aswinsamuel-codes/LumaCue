@@ -1,7 +1,8 @@
 # LumaCue Show Studio, web version, in Docker (Next.js standalone server).
 # USB to the base station runs in your browser (Web Serial), so the container needs no USB access.
 #   docker build -f lumacue/Dockerfile -t lumacue .
-#   docker run --rm -p 127.0.0.1:3000:3000 lumacue      # open http://localhost:3000 in Chrome/Edge
+#   docker run --rm -p 127.0.0.1:3000:3000 -v lumacue-data:/home/node/.lumacue lumacue   # open http://localhost:3000
+# The volume keeps LumaCue's database (people, shows, costumes) when the container is replaced.
 FROM node:22-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

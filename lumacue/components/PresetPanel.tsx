@@ -90,7 +90,7 @@ export default function PresetPanel() {
 
       {/* Editor modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0f0f0f] p-5 animate-scale-in">
               <h4 className="text-white font-semibold mb-4">{isNew ? 'New Preset' : 'Edit Preset'}</h4>
 

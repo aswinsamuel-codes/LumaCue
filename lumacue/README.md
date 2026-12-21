@@ -13,16 +13,30 @@ npm run dev          # http://localhost:3000  (Chrome or Edge for USB to the bas
 
 On first start LumaCue asks you to **choose an access code** for the show laptop. Only a salted hash is stored, and there is no built-in default code. See [SECURITY.md](SECURITY.md).
 
-### Desktop app (Windows)
+### Where your data is
 
-LumaCue also runs as a native desktop app (Electron) with its own window, an animated splash screen, and a native USB-port picker for the base station.
+People, access codes (hashed), shows, costumes and the show hotspot are saved in **one SQLite database on this computer**, `~/.lumacue/lumacue.db`, so Safari, Chrome and the desktop app all open the same data. `npm run dev:test` (port 3100) uses its own `~/.lumacue/lumacue-test.db`, so tests never touch the real data. Set `LUMACUE_DB=/path/to/file.db` or `LUMACUE_DATA_DIR=/folder` to keep it elsewhere.
+
+A browser that still has LumaCue data from before the database (it used to be saved in each browser) asks once whether to **move it into the database**. Whatever is replaced is kept in the database's backups.
+
+### Desktop app (Windows, macOS, Linux)
+
+The normal way to run LumaCue: a native desktop app (Electron) with its own window, an animated splash screen, and a native USB-port picker for the base station. Install it from [GitHub Releases](https://github.com/aswinsamuel-codes/LumaCue/releases) (`LumaCue-Setup-<version>-win-x64.exe`, or the `.dmg` on a Mac). It uses the same database as the browser version, so installing a newer version keeps your data.
 
 ```bash
 npm run desktop          # build Show Studio, then open it as a desktop app
 npm run desktop:dist     # build the Windows installer into dist-desktop/
 ```
 
-The app starts Show Studio inside itself on `127.0.0.1` (never reachable from the network) and bundles the costume firmware, so **Costume firmware** downloads work offline. For live UI development, run `npm run dev` and then `npm run desktop:dev` in a second terminal.
+The app starts Show Studio inside itself on `127.0.0.1:47321` (a free port if that one is taken; never reachable from the network) and bundles the costume firmware, so **Costume firmware** downloads work offline. For live UI development, run `npm run dev` and then `npm run desktop:dev` in a second terminal.
+
+### Releasing a new version
+
+```bash
+npm run release          # 0.3.0 → 0.3.1  (or: npm run release minor)
+```
+
+Run it on `main` with everything committed. It runs the checks, bumps the version, commits, tags `vX.Y.Z` and pushes. GitHub Actions then builds the Windows, macOS and Linux installers and publishes them as a release (about 15 minutes). Install the new one over the old one on each laptop.
 
 ## Workflow
 

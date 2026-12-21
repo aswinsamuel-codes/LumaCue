@@ -78,6 +78,8 @@ let wsClient: ReturnType<typeof getWebSocketClient> | null = null
 // The built-in zones map to them by id; zones added in the UI have no output yet.
 const HARDWARE_ZONES: Record<string, string> = { a: 'A', b: 'B', c: 'C' }
 const warnedUnmapped = new Set<string>()
+// Said once per offline spell: changes made while the hand band is offline are sent when it connects.
+let offlineNoted = false
 
 function hardwareZone(zone: Zone): string | null {
   return HARDWARE_ZONES[zone.id] ?? null
@@ -97,7 +99,10 @@ function sendZoneCommand(zone: Zone, command: Omit<WSCommand, 'zone'>, log: (t: 
     }
     return
   }
-  sendToHardware({ ...command, zone: hw })
+  if (!sendToHardware({ ...command, zone: hw }) && !offlineNoted) {
+    offlineNoted = true
+    log('INFO', 'Hand band offline: changes are kept here and sent when it connects')
+  }
 }
 
 export const useDashboardStore = create<DashboardState>((set, get) => ({
@@ -148,6 +153,7 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
     wsClient.onStatusChange((status) => {
       set({ bandLink: status })
       if (status === 'connected') {
+        offlineNoted = false
         wasConnected = true
         get().addLog('SYNC', 'Hand band hardware connected — sending current zone settings')
         // Bring the hardware in line with whatever was changed while offline.

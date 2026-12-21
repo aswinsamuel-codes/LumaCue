@@ -95,6 +95,8 @@ export interface CostumeInfo {
   online: boolean
   /** Its show clock minus LumaCue's when it last said hello (running only), ms. Includes Wi-Fi delay. */
   offsetMs: number | null
+  /** 'studio': a suit with LED Dance Studio's firmware, driven over HTTP (lib/wifi/studio-suits.ts); no signal reading. */
+  kind?: 'studio'
 }
 
 /**

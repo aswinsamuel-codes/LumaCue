@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILTIN_LIST, checkAnimation, compileAnimation, EXAMPLES, parseAnimations, STARTER_CODE, animsBlock } from '@/lib/show/animation'
+import { BUILTIN_ANIMS, BUILTIN_LIST, checkAnimation, compileAnimation, EXAMPLES, isUniformAnim, parseAnimations, STARTER_CODE, animsBlock } from '@/lib/show/animation'
 import type { AnimInput } from '@/lib/show/animation'
 import { benchPositions, compileBenchCues, renderBench } from '@/lib/show/bench'
 import { buildLayout } from '@/lib/show/body'
@@ -55,7 +55,7 @@ describe('custom animation code', () => {
   it('C output swaps helpers for the firmware ones and keeps comments', () => {
     const c = checkAnimation('// sin here stays\nr = sin(t) * 255; g = min(i, 3); b = wave(PI);').c!
     expect(c).toContain('// sin here stays')
-    expect(c).toContain('sinf(t)')
+    expect(c).toContain('lc_sin(t)')
     expect(c).toContain('lc_min(i, 3)')
     expect(c).toContain('lc_wave(3.14159265f)')
     expect(animsBlock('', [{ id: 'a', name: 'Test', code: 'r = 1;' }])).toContain('case 0: anim_0(')
@@ -188,5 +188,32 @@ describe('built-in effects on the ESP32', () => {
   it('the Nano still plays them as colour steps', () => {
     const { notes } = compileBenchCues(base([c('rainbow', 0)]), ids, 0, 'strip', 'nano')
     expect(notes.join(' ')).toMatch(/one colour per zone/)
+  })
+})
+
+describe('animations worked out once per segment on the ESP32', () => {
+  it('only when the code ignores the LED and the colour already there', () => {
+    expect(isUniformAnim(BUILTIN_ANIMS.fade.code)).toBe(true)
+    expect(isUniformAnim(BUILTIN_ANIMS.pulse.code)).toBe(true)
+    expect(isUniformAnim(BUILTIN_ANIMS.strobe.code)).toBe(true)
+    expect(isUniformAnim(BUILTIN_ANIMS.wipe.code)).toBe(false)      // uses i
+    expect(isUniformAnim(BUILTIN_ANIMS.rainbow.code)).toBe(false)   // uses i
+    expect(isUniformAnim(BUILTIN_ANIMS.twinkle.code)).toBe(false)   // reads r
+    expect(isUniformAnim('r = 1; g = r;')).toBe(false)              // reads r
+    expect(isUniformAnim('r += 5;')).toBe(false)
+    expect(isUniformAnim('if (x < 128) r = 255;')).toBe(false)
+    expect(isUniformAnim('// i x y in a comment\nr = r1 * wave(t / 500); g = 0; b = b2;')).toBe(true)
+  })
+
+  it('animsBlock lists them in animUniform()', () => {
+    const block = animsBlock('', [
+      { id: 'a', name: 'Per LED', code: 'r = i;' },
+      { id: 'b', name: 'Whole segment', code: 'r = r1 * wave(t / 1000);' },
+    ])
+    expect(block).toContain('bool animUniform(uint8_t which) {')
+    expect(block).toContain('case 1: return true;')
+    expect(block).not.toContain('case 0: return true;')
+    expect(block).toContain('inline float lc_sint(float turns)')
+    expect(block).toContain('inline float lc_pow(float a, float b)')
   })
 })

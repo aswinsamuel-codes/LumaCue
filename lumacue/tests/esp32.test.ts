@@ -79,6 +79,16 @@ describe('ESP32 firmware download', () => {
     expect(files[4].text).toContain('ESP32 Dev Module')
   })
 
+  it('writes the app\'s current cap into the costume (15 A suit supply, not the old 1 A)', async () => {
+    const { CURRENT_LIMIT_MA } = await import('@/lib/show/checklist')
+    const t = esp32Templates()
+    const old = { ...t, costumeIno: t.costumeIno.replace(/MAX_MILLIAMPS  = \d+;/, 'MAX_MILLIAMPS  = 1000;') }
+    const costume = buildFirmware(old, p, ZONE_IDS, 0, 'strip', new Date(), { zoneLeds: [30, 15, 30], brightnessPct: 40 }, 'esp32')[2].text
+    expect(CURRENT_LIMIT_MA).toBe(15000)
+    expect(costume).toContain('const uint16_t MAX_MILLIAMPS  = 15000;')
+    expect(costume).toContain('FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MILLIAMPS);')
+  })
+
   it('writes every segment with its own LED count and GPIO pin (LED suit)', () => {
     const suit = COSTUME_TEMPLATES.find((t) => t.id === 'led-suit')!.zones
     const ids = suit.map((z) => z.id)

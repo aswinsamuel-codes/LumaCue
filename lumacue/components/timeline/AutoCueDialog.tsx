@@ -6,6 +6,7 @@ import type { AudioAnalysis } from '@/lib/show/analyze'
 import { formatShowTime } from '@/lib/show/model'
 import { useShowStore } from '@/store/useShowStore'
 import { useDashboardStore } from '@/store/useDashboardStore'
+import { useEscape } from '@/lib/ui/use-escape'
 
 const LEVEL_COLORS = { low: '#3b82f6', mid: '#a855f7', high: '#ec4899' }
 const STYLES: { id: CueStyle; label: string; hint: string }[] = [
@@ -23,6 +24,7 @@ export default function AutoCueDialog({ analysis, lengthMs, onDone, onClose }: {
   onDone: () => void
   onClose: () => void
 }) {
+  useEscape(onClose)
   const { project, applyClips } = useShowStore()
   const addLog = useDashboardStore((s) => s.addLog)
   const [style, setStyle] = useState<CueStyle>('balanced')
@@ -41,7 +43,7 @@ export default function AutoCueDialog({ analysis, lengthMs, onDone, onClose }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="w-full max-w-xl rounded-xl border border-white/10 bg-[#0f0f0f] p-5" onClick={(e) => e.stopPropagation()}>
         <h4 className="text-white font-semibold mb-1">✨ Generate light cues from the music</h4>
         <p className="text-white/40 text-xs mb-4">

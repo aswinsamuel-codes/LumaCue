@@ -17,7 +17,7 @@ const eslintConfig = defineConfig([
   ]),
   // The Raspberry Pi hardware server and the Electron shell are plain Node.js (CommonJS).
   {
-    files: ["hardware/**/*.js", "desktop/**/*.cjs"],
+    files: ["hardware/**/*.js", "desktop/**/*.cjs", "scripts/**/*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
